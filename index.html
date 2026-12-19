@@ -209,8 +209,10 @@ h1,h2,h3{font-family:var(--round);margin:0}
 @keyframes sheet{from{transform:translateY(100%)}to{transform:none}}
 .grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
 .sheet h2{font-size:22px;font-weight:900}
-.sheet .opt{display:flex;align-items:center;gap:14px;width:100%;padding:14px 4px;border:0;border-top:1px solid var(--soft);background:none;font-size:17px;font-weight:600;text-align:left;cursor:pointer;color:var(--ink)}
-.sheet .opt > svg:not(.fig){width:22px;height:22px;flex-shrink:0;color:var(--muted)}
+.sheet .opt,.fin .opt{display:flex;align-items:center;gap:14px;width:100%;padding:14px 4px;border:0;border-top:1px solid var(--soft);background:none;font-size:17px;font-weight:600;text-align:left;cursor:pointer;color:var(--ink)}
+.sheet .opt > svg:not(.fig),.fin .opt > svg:not(.fig){width:22px;height:22px;flex-shrink:0;color:var(--muted)}
+.fin .opt > svg:not(.fig){color:var(--accent)}
+.fin .opt{font-weight:500}
 .sheet .opt > .fig{flex-shrink:0}
 .sheet .opt.danger{color:#B3261E}
 @media (prefers-color-scheme: dark){ .sheet .opt.danger{color:#FF8A80} }
@@ -305,27 +307,29 @@ h1,h2,h3{font-family:var(--round);margin:0}
 </nav>
 <div id="layers"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script>window.BUILD='20261107e';</script>
-<script src="js/data.js?v=20261107e"></script>
-<script src="js/figures.js?v=20261107e"></script>
-<script src="js/poses/upper.js?v=20261107e"></script>
-<script src="js/poses/lower.js?v=20261107e"></script>
-<script src="js/poses/stretchA.js?v=20261107e"></script>
-<script src="js/poses/stretchB.js?v=20261107e"></script>
-<script src="js/poses/kot.js?v=20261107e"></script>
-<script src="js/poses/power.js?v=20261107e"></script>
-<script src="js/poses/variants.js?v=20261107e"></script>
-<script src="js/poses/baby.js?v=20261107e"></script>
-<script src="js/poses/elasta.js?v=20261107e"></script>
-<script src="js/stretch.js?v=20261107e"></script>
-<script src="js/levels.js?v=20261107e"></script>
-<script src="js/baby.js?v=20261107e"></script>
-<script src="js/elasta.js?v=20261107e"></script>
-<script src="js/core.js?v=20261107e"></script>
-<script src="js/ui.js?v=20261107e"></script>
-<script src="js/player.js?v=20261107e"></script>
-<script src="js/catalog.js?v=20261107e"></script>
-<script src="js/app.js?v=20261107e"></script>
+<script>window.BUILD='20261219a';</script>
+<script src="js/data.js?v=20261219a"></script>
+<script src="js/figures.js?v=20261219a"></script>
+<script src="js/poses/upper.js?v=20261219a"></script>
+<script src="js/poses/lower.js?v=20261219a"></script>
+<script src="js/poses/stretchA.js?v=20261219a"></script>
+<script src="js/poses/stretchB.js?v=20261219a"></script>
+<script src="js/poses/kot.js?v=20261219a"></script>
+<script src="js/poses/power.js?v=20261219a"></script>
+<script src="js/poses/variants.js?v=20261219a"></script>
+<script src="js/poses/baby.js?v=20261219a"></script>
+<script src="js/poses/elasta.js?v=20261219a"></script>
+<script src="js/poses/simple.js?v=20261219a"></script>
+<script src="js/stretch.js?v=20261219a"></script>
+<script src="js/levels.js?v=20261219a"></script>
+<script src="js/baby.js?v=20261219a"></script>
+<script src="js/elasta.js?v=20261219a"></script>
+<script src="js/simple.js?v=20261219a"></script>
+<script src="js/core.js?v=20261219a"></script>
+<script src="js/ui.js?v=20261219a"></script>
+<script src="js/player.js?v=20261219a"></script>
+<script src="js/catalog.js?v=20261219a"></script>
+<script src="js/app.js?v=20261219a"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=' + window.BUILD).catch(function () {}); });

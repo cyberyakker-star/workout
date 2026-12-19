@@ -184,7 +184,7 @@ function applyLevels(id, days) {
     if (!d.levels) return d;
     if (!log) log = logGet(id);
     var done = 0;
-    Object.keys(log).forEach(function (t) { var e = log[t]; if (t < today && e && e.rot === pk && e.k === d.key) done++; });
+    Object.keys(log).forEach(function (t) { var e = log[t]; if (t < today && e && (e.rot === pk || (d.prevRot && e.rot === d.prevRot)) && e.k === d.key) done++; });
     var per = d.perLevel || 3, n = d.levels.length, base = Math.floor(done / per);
     var i = Math.max(0, Math.min(n - 1, base + (off[d.key] || 0))), L = d.levels[i], c = {};
     for (var k in d) if (k !== 'levels') c[k] = d[k];
@@ -207,8 +207,9 @@ function sessions(id) {
 }
 function sessionLetter(d) { return String(d.key || '').toUpperCase(); }
 // "Workout A · Glutes & Legs" for lettered plans, just the name for named ones ("Push Day")
-function sessionFull(d) { return String(d.key || '').length === 1 ? 'Workout ' + sessionLetter(d) + ' · ' + d.title : d.title; }
-function sessionTag(d) { return String(d.key || '').length === 1 ? 'Workout ' + sessionLetter(d) : (d.focus || ''); }
+function lettered(d) { return String(d.key || '').length === 1 && !d.noLetter; }
+function sessionFull(d) { return lettered(d) ? 'Workout ' + sessionLetter(d) + ' · ' + d.title : d.title; }
+function sessionTag(d) { return lettered(d) ? 'Workout ' + sessionLetter(d) : (d.focus || ''); }
 
 /* rotation: sessions run in order on whatever days you train; worked out from the log */
 function rotationState(id) {
@@ -292,17 +293,18 @@ function resolveDay(id, d, opt) {
   var out = { key: d.key, title: d.title, focus: d.focus, label: d.label, type: d.type, dur: d.dur, run: d.run, level: d.level,
     loc: loc, short: !!opt.short, groups: [] };
   if (!d.groups) return out;
-  var groups = d.groups.map(function (g, gi) {
-    var items = [];
-    g.items.forEach(function (raw, xi) {
+  var groups = d.groups.map(function (g0, gi) {
+    var g = g0.block && typeof finisherBlock === 'function' ? finisherBlock() : g0, items = [];   // this month's finisher
+    g.items.forEach(function (raw0, xi) {
+      var raw = raw0.ladder && typeof ladderItem === 'function' ? ladderItem(id, raw0) : raw0;     // your current version
       var it = itemAt(raw, loc, locs), iid = gi + '_' + xi, m = mods[d.key + '|' + (loc || 'home') + '|' + iid] || {};
       if (m.rm) return;
-      var o = { id: iid, gi: gi, xi: xi, base: it.name, name: it.name, scheme: it.scheme, note: it.note || '', cues: it.cues || null };
+      var o = { id: iid, gi: gi, xi: xi, base: it.name, name: it.name, scheme: it.scheme, note: it.note || '', cues: it.cues || null, ladder: raw0.ladder || null };
       if (m.swap && m.swap !== it.name) { o.name = m.swap; o.note = ''; o.cues = null; o.swapped = true; }
       o.scheme = schemeWithEdits(id, o.name, o.scheme);
       items.push(o);
     });
-    return { label: g.label || '', kind: groupKind(g.label || ''), title: groupTitle(g.label || ''), items: items, gi: gi };
+    return { label: g.label || '', kind: groupKind(g.label || ''), title: g.title || groupTitle(g.label || ''), items: items, gi: gi };
   });
   if (opt.short) {
     var picks = [];
@@ -446,6 +448,7 @@ function schemeText(scheme) {   // friendly: "3 × 10–15" stays; "45s" -> "45 
   return String(scheme);
 }
 function needsWeight(name) {
+  if (/weighted/i.test(name)) return true;
   if (/baby|peekaboo|anti-rotation|pallof|band|bodyweight|push-up|pull-up|chin-up|plank|bird dog|dead bug|clamshell|abduction|side step|walk|squeeze|kickbacks$|wheel|isolated|double pulse|pulse|nordic|hang|crawl|pogo|skip|hop|jump|sled|med-ball|patrick|step-down|tibialis|pike|backward/i.test(name)) return false;
   return /db|dumbbell|kb|kettlebell|barbell|machine|cable|press|row|curl|triceps|goblet|thrust|deadlift|leg press|pulldown|split squat|back extension|halo|farmer|carry|march|get-up/i.test(name);
 }
@@ -457,8 +460,8 @@ function recordSet(id, name, w, r) {
   if (!e.best || w > e.best.w || (w === e.best.w && r > e.best.r)) e.best = { w: w, r: r, d: d };
   e.hist = e.hist || [];
   var h = e.hist[e.hist.length - 1];
-  if (h && h.d === d) { h.sets++; if (w > h.w || (w === h.w && r > h.r)) { h.w = w; h.r = r; } }
-  else { e.hist.push({ d: d, w: w, r: r, sets: 1 }); if (e.hist.length > 30) e.hist.shift(); }
+  if (h && h.d === d) { h.sets++; h.min = Math.min(h.min == null ? h.r : h.min, r); if (w > h.w || (w === h.w && r > h.r)) { h.w = w; h.r = r; } }
+  else { e.hist.push({ d: d, w: w, r: r, sets: 1, min: r }); if (e.hist.length > 30) e.hist.shift(); }
   all[name] = e; setsSave(id, all);
 }
 // what to aim for today: hit the top of the range -> go heavier, else one more rep

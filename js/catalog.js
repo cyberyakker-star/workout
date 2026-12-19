@@ -1,8 +1,8 @@
 /* The exercise catalog: every move the app knows, by category and equipment.
    Powers the swap picker, "All exercises", the exercise library and the
    copy-to-your-AI / paste-back round trip (no AI inside the app). */
-var EQ_NAMES = { bw: 'No equipment', band: 'Band', db: 'Dumbbells', kb: 'Kettlebell', baby: 'With baby', bar: 'Pull-up bar', barbell: 'Barbell', gym: 'Gym machine' };
-var EQ_ORDER = ['bw', 'band', 'db', 'kb', 'baby', 'bar', 'barbell', 'gym'];
+var EQ_NAMES = { bw: 'No equipment', band: 'Band', db: 'Dumbbells', kb: 'Kettlebell', baby: 'With baby', bar: 'Pull-up bar', dip: 'Dip station', barbell: 'Barbell', gym: 'Gym machine' };
+var EQ_ORDER = ['bw', 'band', 'db', 'kb', 'baby', 'bar', 'dip', 'barbell', 'gym'];
 var CATS = [['legs', 'Legs', ['squat', 'lunge', 'calf']], ['glutes', 'Glutes & hips', ['hinge', 'hip']], ['push', 'Push', ['pushH', 'pushV']],
   ['pull', 'Pull', ['pullH', 'pullV']], ['arms', 'Arms', ['arms']], ['core', 'Core', ['core']], ['power', 'Cardio & power', ['cond']],
   ['warm', 'Warm-up', ['warm']], ['other', 'Other', []], ['stretch', 'Stretch', []]];
