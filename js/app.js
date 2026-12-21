@@ -137,7 +137,7 @@ function heroHTML(id, d, rot, todayE) {
   return '<div class="card hero"><button class="hero-top" data-act="peek" aria-label="See the moves in ' + esc(d.title) + '" style="border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer;width:100%">' +
     figHTML(repName(d), 112, id) + '<span style="display:block;flex:1">' +
     '<span class="eyebrow">Next up</span><span class="t" style="display:block">' + esc(d.title) + '</span>' + (sessionTag(d) ? '<span class="s" style="display:block">' + esc(sessionTag(d)) + '</span>' : '') +
-    '<span class="cap m" style="display:block">' + dayMinutes(id, d) + ' min · ' + dayMoves(rd) + ' moves · see all ›</span></span></button>' +
+    '<span class="cap m" style="display:block">' + dayMinutes(id, d) + ' min · ' + dayMoves(rd) + ' moves ›</span></span></button>' +
     '<div style="display:flex;gap:10px"><button class="btn" data-act="start" style="flex:2">' + I.play + (resume && !resume.short ? 'Resume' : 'Start') + '</button>' +
     '<button class="btn soft" data-act="short" style="flex:1;font-size:17px" aria-label="Short version, ' + (a.quickMin || 10) + ' minutes">' + (resume && resume.short ? 'Resume' : 'Short') + '</button></div>' +
     '<div class="row2"><button class="link" data-act="change">Do a different workout</button></div></div>';
@@ -575,7 +575,7 @@ function openTimers(id) {
   }
   function render() {
     var el = Sheet.open('<h2>Timers</h2><p class="muted" style="font-size:15px;margin:4px 0 0">How timers behave during your workouts.</p>' +
-      group('mode', 'Timers') + (timerPrefs(id).mode === 'optional' ? '' : group('holds', 'Holds & stretches') + group('rest', 'Rest between sets')) +
+      group('mode', 'How they run') + (timerPrefs(id).mode === 'optional' ? '' : group('holds', 'Holds & stretches') + group('rest', 'Rest between sets')) +
       '<button class="btn soft sm" style="margin-top:18px" data-a="close">Done</button>');
     on(el, '[data-k]', 'click', function (e, b) { setTimerPref(id, b.dataset.k, b.dataset.v); render(); renderTab(); });
     on(el, '[data-a="close"]', 'click', function () { Sheet.close(); });
