@@ -90,7 +90,7 @@ h1,h2,h3{font-family:var(--round);margin:0}
 /* next-up */
 .hero{padding:20px;margin-top:16px;display:flex;flex-direction:column;gap:16px;box-shadow:var(--shadow-lg);border-radius:30px}
 .hero-top{display:flex;align-items:center;gap:16px}
-.hero-top .t{font-family:var(--round);font-weight:900;font-size:28px;line-height:1.1}
+.hero-top .t{font-family:var(--round);font-weight:900;font-size:clamp(23px,7vw,28px);line-height:1.1}
 .hero-top .s{font-size:16px;font-weight:600;color:var(--ink2);margin-top:2px}
 .hero-top .m{margin-top:6px}
 .hero .row2{display:flex;justify-content:center}
@@ -197,7 +197,7 @@ h1,h2,h3{font-family:var(--round);margin:0}
 .mv .tx em{font-style:normal;color:var(--accent);font-weight:600}
 .mv .more{width:44px;height:44px;border:0;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
 .tip{display:flex;gap:10px;align-items:center;background:var(--tint);color:var(--tint-ink);border-radius:18px;padding:12px 14px;font-size:15px;line-height:1.35;margin-top:16px}
-.tip button{margin-left:auto;background:none;border:0;color:inherit;font-weight:700;font-size:15px;cursor:pointer;padding:6px}
+.tip button{margin-left:auto;flex-shrink:0;white-space:nowrap;min-width:64px;min-height:44px;background:none;border:0;color:inherit;font-weight:700;font-size:15px;cursor:pointer;padding:6px 8px}
 
 /* player */
 .pl{min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:calc(var(--sat) + 14px) 20px calc(var(--sab) + 20px);max-width:560px;margin:0 auto;gap:12px}
@@ -370,33 +370,33 @@ h1,h2,h3{font-family:var(--round);margin:0}
 </nav>
 <div id="layers"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script>window.BUILD='20261221f';</script>
-<script src="js/data.js?v=20261221f"></script>
-<script src="js/figures.js?v=20261221f"></script>
-<script src="js/poses/upper.js?v=20261221f"></script>
-<script src="js/poses/lower.js?v=20261221f"></script>
-<script src="js/poses/stretchA.js?v=20261221f"></script>
-<script src="js/poses/stretchB.js?v=20261221f"></script>
-<script src="js/poses/kot.js?v=20261221f"></script>
-<script src="js/poses/power.js?v=20261221f"></script>
-<script src="js/poses/variants.js?v=20261221f"></script>
-<script src="js/poses/baby.js?v=20261221f"></script>
-<script src="js/poses/elasta.js?v=20261221f"></script>
-<script src="js/poses/simple.js?v=20261221f"></script>
-<script src="js/poses/paths.js?v=20261221f"></script>
-<script src="js/stretch.js?v=20261221f"></script>
-<script src="js/levels.js?v=20261221f"></script>
-<script src="js/baby.js?v=20261221f"></script>
-<script src="js/elasta.js?v=20261221f"></script>
-<script src="js/paths.js?v=20261221f"></script>
-<script src="js/simple.js?v=20261221f"></script>
-<script src="js/core.js?v=20261221f"></script>
-<script src="js/ui.js?v=20261221f"></script>
-<script src="js/player.js?v=20261221f"></script>
-<script src="js/catalog.js?v=20261221f"></script>
-<script src="js/progress.js?v=20261221f"></script>
-<script src="js/howto.js?v=20261221f"></script>
-<script src="js/app.js?v=20261221f"></script>
+<script>window.BUILD='20261221g';</script>
+<script src="js/data.js?v=20261221g"></script>
+<script src="js/figures.js?v=20261221g"></script>
+<script src="js/poses/upper.js?v=20261221g"></script>
+<script src="js/poses/lower.js?v=20261221g"></script>
+<script src="js/poses/stretchA.js?v=20261221g"></script>
+<script src="js/poses/stretchB.js?v=20261221g"></script>
+<script src="js/poses/kot.js?v=20261221g"></script>
+<script src="js/poses/power.js?v=20261221g"></script>
+<script src="js/poses/variants.js?v=20261221g"></script>
+<script src="js/poses/baby.js?v=20261221g"></script>
+<script src="js/poses/elasta.js?v=20261221g"></script>
+<script src="js/poses/simple.js?v=20261221g"></script>
+<script src="js/poses/paths.js?v=20261221g"></script>
+<script src="js/stretch.js?v=20261221g"></script>
+<script src="js/levels.js?v=20261221g"></script>
+<script src="js/baby.js?v=20261221g"></script>
+<script src="js/elasta.js?v=20261221g"></script>
+<script src="js/paths.js?v=20261221g"></script>
+<script src="js/simple.js?v=20261221g"></script>
+<script src="js/core.js?v=20261221g"></script>
+<script src="js/ui.js?v=20261221g"></script>
+<script src="js/player.js?v=20261221g"></script>
+<script src="js/catalog.js?v=20261221g"></script>
+<script src="js/progress.js?v=20261221g"></script>
+<script src="js/howto.js?v=20261221g"></script>
+<script src="js/app.js?v=20261221g"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=' + window.BUILD).catch(function () {}); });
