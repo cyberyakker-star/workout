@@ -17,6 +17,7 @@ function renderTab() {
   var v = $('#view');
   if (App.tab === 'history') renderHistory(v);
   else if (App.tab === 'me') renderMe(v);
+  else if (App.tab === 'progress') renderProgress(v);
   else renderToday(v);
 }
 
@@ -553,6 +554,7 @@ function openSetup() {
 (function init() {
   loadPeople();
   try { migrateLevels(); } catch (e) {}
+  try { migratePaths(); } catch (e) {}
   App.id = currentId();
   $$('#tabbar button').forEach(function (b) {
     b.addEventListener('click', function () { App.tab = b.dataset.tab; Layers.closeAll(); Sheet.close(true); renderTab(); window.scrollTo(0, 0); });

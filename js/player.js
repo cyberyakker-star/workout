@@ -82,7 +82,7 @@ function openOverview(src) {
         (g.kind === 'pair' ? '' : g.items.length + (g.items.length === 1 ? ' move' : ' moves')) + '</span></div>') + '<div class="card grp-b">';
       g.items.forEach(function (it) {
         html += '<div class="mv" role="button" tabindex="0" data-iid="' + it.id + '">' + figHTML(it.name, 56, id) +
-          '<span class="tx"><b>' + esc(it.name) + '</b><small>' + esc(schemeText(it.scheme)) + (it.swapped ? ' · <em>swapped</em>' : '') + '</small></span>' +
+          '<span class="tx"><b>' + esc(it.name) + '</b><small>' + esc(schemeText(it.scheme)) + (it.swapped ? ' · <em>swapped</em>' : pathGoalShort(id, it)) + '</small></span>' +
           '<button class="more" data-more="' + it.id + '" aria-label="Change ' + esc(it.name) + '">' + I.more + '</button></div>';
       });
       html += '</div></section>';
@@ -185,11 +185,7 @@ function openMoveSheet(ctx, item, mode) {
     if (rows) edit += '<h3 style="font-size:17px;margin:18px 0 2px">Sets &amp; reps</h3>' + rows +
       '<p class="muted" style="font-size:13px;margin:0 0 6px">Changes apply wherever ' + esc(item.name) + ' shows up.</p>';
     var acts = '';
-    if (item.ladder && !item.swapped && typeof rungStep === 'function') {
-      var easier = rungStep(id, item.ladder, -1), harder = rungStep(id, item.ladder, 1);
-      if (easier) acts += '<button class="opt" data-rung="' + esc(easier) + '">' + I.minus + 'Easier version: ' + esc(easier) + '</button>';
-      if (harder) acts += '<button class="opt" data-rung="' + esc(harder) + '">' + I.plus + 'Harder version: ' + esc(harder) + '</button>';
-    }
+    if (item.path && !item.swapped && typeof PATHS !== 'undefined') edit = pathSummaryHTML(id, item.path, parseScheme(item.scheme).sets) + edit;
     if (canSwap) acts += '<button class="opt danger" data-act="rm">' + I.trash + 'Remove from this workout</button>';
     if (changed) acts += '<button class="opt" data-act="reset">' + I.reset + 'Reset to original</button>';
     var html = head + (mode === 'edit' ? edit + acts + '<h3 style="font-size:17px;margin:18px 0 0">How to do it</h3>' + info : info + edit + acts) +
@@ -198,11 +194,7 @@ function openMoveSheet(ctx, item, mode) {
     wireVideo(el);
     on(el, '[data-act="close"]', 'click', function () { Sheet.close(); });
     on(el, '[data-swap]', 'click', function (e, b) { Sheet.close(); doSwap(b.dataset.swap); });
-    on(el, '[data-rung]', 'click', function (e, b) {
-      var prev = rungOf(id, item.ladder);
-      setRung(id, item.ladder, b.dataset.rung); Sheet.close(); ctx.onChange();
-      toast('Now doing ' + b.dataset.rung, 'Undo', function () { setRung(id, item.ladder, prev); ctx.onChange(); });
-    });
+    on(el, '[data-act="path"]', 'click', function () { Sheet.close(); openPath(item.path, ctx.onChange); });
     wireEqChips(el, function (q) {
       $$('[data-swap]', el).forEach(function (t) { t.style.display = !q || t.dataset.eq === q ? '' : 'none'; });
       var sw = $('.swaps', el); if (sw) sw.scrollLeft = 0;
@@ -520,6 +512,10 @@ function startPlayer(src, rd, st, resume, onExit) {
   }
   function finish() {
     if (closed) return;
+    // what was actually done: everything before where you stopped, minus skipped moves
+    var done = {};
+    for (var j = 0; j < Math.min(i, steps.length); j++) { var sj = steps[j]; if (!('rest' in sj) && sj.it && !skipped[sj.it.id]) done[sj.it.id] = 1; }
+    st.doneIds = Object.keys(done);
     finished = true; stopTimer(); progClear(id); Wake.off();
     showFinish(src, rd, st);
   }
@@ -536,7 +532,7 @@ function showFinish(src, rd, st) {
   var n = weekCount(id), T = weeklyTarget(id), rot = rotationState(id);
   var lvNow = r ? routineLevel(id, r.id) : 1, lvUp = false, ROMAN = ['', 'I', 'II', 'III', 'IV'];
   var nxt = isPlan && rot.days.length ? rot.days[(rot.next + 1) % rot.days.length] : null;
-  var ups = isPlan ? readyToLevelUp(id, rd) : [], upOn = {};
+  var ups = isPlan && typeof pathUnlocks === 'function' ? pathUnlocks(id, rd, st.doneIds || null) : [], kept = {};
   var el = h('<div></div>');
   function render() {
     var e = logGet(id)[todayISO()] || {};
@@ -546,11 +542,12 @@ function showFinish(src, rd, st) {
       (isPlan ? ' · ' + n + ' of ' + T + ' this week' : '') + '</p>' +
       (isPlan ? '<div style="display:flex;justify-content:center">' + dotsHTML(n, T) + '</div>' : '') +
       (!isPlan && hasLevels(r) && lvNow < 4 ? '<button class="btn ghost sm" data-act="lvlup">' + (lvUp ? '✓ Level ' + (lvNow + 1) + ' next time' : 'Felt easy? Try Level ' + (lvNow + 1) + ' next time') + '</button>' : '') +
-      (ups.length ? '<div class="card" style="padding:16px 18px"><div style="font-size:17px;font-weight:700">Ready for harder versions</div>' +
-        '<p class="muted" style="margin:4px 0 6px;font-size:14px">You hit the top of the range on every set.</p>' +
+      (ups.length ? '<div class="card unlock"><div class="unlock-h">' + I.spark + '<b>' + (ups.length === 1 ? 'New step unlocked' : ups.length + ' new steps unlocked') + '</b></div>' +
         ups.map(function (u) {
-          return '<button class="opt" data-up="' + esc(u.ladder) + '">' + (upOn[u.ladder] ? I.check : I.plus) + '<span>' + esc(u.from) + ' → <b>' + esc(u.to) + '</b>' +
-            (upOn[u.ladder] ? ' · next time' : '') + '</span></button>';
+          var stay = kept[u.path];
+          return '<div class="unlock-r">' + figHTML(stay ? u.from : u.to, 52, id) + '<span class="grow"><b>' + esc(stay ? u.from : u.to) + '</b><small>' +
+            (stay ? 'Staying on this step for now' : esc(PATHS[u.path].title) + ' path · next time') + '</small></span>' +
+            '<button class="link" data-keep="' + esc(u.path) + '">' + (stay ? 'Unlock it' : 'Not yet') + '</button></div>';
         }).join('') + '</div>' : '') +
       (isPlan && a.check ? '<div class="card" style="padding:18px"><div style="font-size:18px;font-weight:700;text-align:center;margin-bottom:12px">How’s your ' + esc(a.check) + '?</div>' +
         '<div class="choices">' + [1, 2, 3].map(function (k) { return '<button class="choice' + (e.si === k ? ' on' : '') + '" data-si="' + k + '">' + CHECK_LABELS[k] + '</button>'; }).join('') + '</div></div>' : '') +
@@ -560,37 +557,20 @@ function showFinish(src, rd, st) {
     on(el, '[data-si]', 'click', function (ev, b) { logCheck(id, +b.dataset.si); render(); if (+b.dataset.si === 3) toast('Noted'); });
     on(el, '[data-act="fin"]', 'click', function () { Layers.closeAll(); App.tab = 'today'; renderTab(); });
     on(el, '[data-act="lvlup"]', 'click', function () { lvUp = !lvUp; setRoutineLevel(id, r.id, lvUp ? lvNow + 1 : lvNow); render(); });
-    on(el, '[data-up]', 'click', function (ev, b) {
-      var u = ups.filter(function (x) { return x.ladder === b.dataset.up; })[0]; if (!u) return;
-      upOn[u.ladder] = !upOn[u.ladder]; setRung(id, u.ladder, upOn[u.ladder] ? u.to : u.from); render();
+    on(el, '[data-keep]', 'click', function (ev, b) {
+      var u = ups.filter(function (x) { return x.path === b.dataset.keep; })[0]; if (!u) return;
+      kept[u.path] = !kept[u.path]; setStep(id, u.path, kept[u.path] ? u.from : u.to); render();
     });
   }
   Layers.closeAll();
   Layers.push(el, { onClose: function () { renderTab(); } });
   render();
 }
-// ladder moves where today every planned set reached the top of the rep range
-function readyToLevelUp(id, rd) {
-  if (typeof rungStep !== 'function') return [];
-  var today = todayISO(), sets = setsGet(id), out = [], seen = {};
-  rd.groups.forEach(function (g) {
-    g.items.forEach(function (it) {
-      if (!it.ladder || it.swapped || seen[it.ladder]) return;
-      var to = rungStep(id, it.ladder, 1), p = parseScheme(it.scheme);
-      if (!to || p.kind !== 'reps') return;
-      var hist = (sets[it.name] || {}).hist || [], h = hist[hist.length - 1];
-      if (!h || h.d !== today || h.sets < (p.sets || 1)) return;
-      if ((h.min != null ? h.min : h.r) < p.hi) return;
-      seen[it.ladder] = 1;
-      out.push({ ladder: it.ladder, from: it.name, to: to });
-    });
-  });
-  return out;
-}
 // the move that best represents a session (its first strength move)
 function repName(d) {
   if (d.type === 'run') return 'Run';
-  var gs = d.groups || [], g = gs.filter(function (x) { return !/warm/i.test(x.label || ''); })[0] || gs[0];
+  var gs = (d.groups || []).filter(function (x) { return x.items && x.items.length; });
+  var g = gs.filter(function (x) { return !/warm/i.test(x.label || ''); })[0] || gs[0];
   return g && g.items[0] ? g.items[0].name : 'Goblet Squat';
 }
 

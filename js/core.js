@@ -294,12 +294,13 @@ function resolveDay(id, d, opt) {
     loc: loc, short: !!opt.short, groups: [] };
   if (!d.groups) return out;
   var groups = d.groups.map(function (g0, gi) {
-    var g = g0.block && typeof finisherBlock === 'function' ? finisherBlock() : g0, items = [];   // this month's finisher
+    var g = g0.block && typeof finisherBlock === 'function' ? finisherBlock()       // this month's finisher
+      : g0.skills && typeof skillGroup === 'function' ? skillGroup(id) : g0, items = [];   // the skills you're practising
     g.items.forEach(function (raw0, xi) {
-      var raw = raw0.ladder && typeof ladderItem === 'function' ? ladderItem(id, raw0) : raw0;     // your current version
+      var raw = raw0.path && typeof pathItem === 'function' ? pathItem(id, raw0) : raw0;     // your current step on the path
       var it = itemAt(raw, loc, locs), iid = gi + '_' + xi, m = mods[d.key + '|' + (loc || 'home') + '|' + iid] || {};
       if (m.rm) return;
-      var o = { id: iid, gi: gi, xi: xi, base: it.name, name: it.name, scheme: it.scheme, note: it.note || '', cues: it.cues || null, ladder: raw0.ladder || null };
+      var o = { id: iid, gi: gi, xi: xi, base: it.name, name: it.name, scheme: it.scheme, note: it.note || '', cues: it.cues || null, path: raw0.path || null };
       if (m.swap && m.swap !== it.name) { o.name = m.swap; o.note = ''; o.cues = null; o.swapped = true; }
       o.scheme = schemeWithEdits(id, o.name, o.scheme);
       items.push(o);
@@ -449,6 +450,7 @@ function schemeText(scheme) {   // friendly: "3 × 10–15" stays; "45s" -> "45 
 }
 function needsWeight(name) {
   if (/weighted/i.test(name)) return true;
+  if (/inverted row|archer|front lever|pistol|shrimp|handstand|l-sit|v-sit|hollow|dragon|muscle-up|support hold|wall walk|kick-up|pike|nordic|toes-to-bar|hanging|russian dip|negative/i.test(name)) return false;
   if (/baby|peekaboo|anti-rotation|pallof|band|bodyweight|push-up|pull-up|chin-up|plank|bird dog|dead bug|clamshell|abduction|side step|walk|squeeze|kickbacks$|wheel|isolated|double pulse|pulse|nordic|hang|crawl|pogo|skip|hop|jump|sled|med-ball|patrick|step-down|tibialis|pike|backward/i.test(name)) return false;
   return /db|dumbbell|kb|kettlebell|barbell|machine|cable|press|row|curl|triceps|goblet|thrust|deadlift|leg press|pulldown|split squat|back extension|halo|farmer|carry|march|get-up/i.test(name);
 }
