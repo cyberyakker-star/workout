@@ -140,7 +140,7 @@ function videoHTML(v) {
 function wireVideo(root) {
   var FRAMES = ['hq1', 'hq3', 'mqdefault'];
   $$('.vid img', root).forEach(function (img) {
-    function fb() { var i = +(img.dataset.fb || 0); if (i >= FRAMES.length) return; img.dataset.fb = i + 1; img.src = 'https://i.ytimg.com/vi/' + img.parentNode.dataset.vid + '/' + FRAMES[i] + '.jpg'; }
+    function fb() { if (!img.parentNode || !img.parentNode.dataset) return; var i = +(img.dataset.fb || 0); if (i >= FRAMES.length) return; img.dataset.fb = i + 1; img.src = 'https://i.ytimg.com/vi/' + img.parentNode.dataset.vid + '/' + FRAMES[i] + '.jpg'; }
     img.addEventListener('load', function () { if (img.naturalWidth <= 120) fb(); });
     img.addEventListener('error', fb);
   });
