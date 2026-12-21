@@ -26,34 +26,38 @@ function pathSummaryHTML(id, p, sets) {
       'You’re at the top of this path.') + '</p>' +
     '<button class="opt" data-act="path">' + I.chev + 'See the whole path</button>';
 }
-// every step of a path; tap one to make it your step
+// every step of a path; tap one to make it your step.
+// The sheet updates in place (no reopening), so it keeps its scroll and a quick second tap lands where you aimed.
 function openPath(p, onChange) {
-  var id = App.id;
+  var id = App.id, el = Sheet.open('<div data-pbody></div>'), lastTap = 0;
   function render() {
     var i = stepIndex(id, p), steps = PATHS[p].steps, pinned = skillsPinned(id).indexOf(p) !== -1;
-    var el = Sheet.open('<h2>' + esc(PATHS[p].title) + '</h2>' + pathDotsHTML(p, i) +
+    var body = $('[data-pbody]', el), y = el.scrollTop;
+    body.innerHTML = '<h2>' + esc(PATHS[p].title) + '</h2>' + pathDotsHTML(p, i) +
       '<p class="muted" style="font-size:14px;margin:6px 0 4px">Tap any step to switch to it.</p><div class="plist">' +
       steps.map(function (s, k) {
         var state = k < i ? 'done' : k === i ? 'cur' : 'locked';
         return '<button class="pstep ' + state + '" data-step="' + k + '">' + figHTML(s.name, 44, id) + '<span class="grow"><b>' + esc(s.name) + '</b><small>' +
           (state === 'done' ? 'Done' : state === 'cur' ? 'You’re here' + (steps[k + 1] ? ' · next at ' + esc(goalWords(s)) : '') :
-            esc(s.hold ? 'Hold ' + s.hold + 's' + (s.side ? ' / side' : '') : s.reps + ' reps' + (s.side ? ' / side' : ''))) + '</small></span>' +
+            esc(s.hold ? 'Hold ' + s.hold + 's' + (s.side ? ' per side' : '') : s.reps + ' reps' + (s.side ? ' per side' : ''))) + '</small></span>' +
           '<span class="pmark">' + (state === 'done' ? I.check : state === 'cur' ? '' : I.lock) + '</span></button>';
       }).join('') + '</div>' +
       (PATHS[p].skill ? '<button class="btn ' + (pinned ? 'soft' : '') + ' sm" style="margin-top:14px" data-act="pin">' +
         (pinned ? 'Stop practising in my workouts' : 'Practise this in my workouts') + '</button>' +
         '<p class="muted" style="font-size:13px;margin:6px 0 0;text-align:center">Up to 2 skills, right after the warm-up.</p>' : '') +
-      '<button class="btn soft sm" style="margin-top:12px" data-act="close">Done</button>');
-    on(el, '[data-step]', 'click', function (e, b) {
+      '<button class="btn soft sm" style="margin-top:12px" data-act="close">Done</button>';
+    el.scrollTop = y;
+    on(body, '[data-step]', 'click', function (e, b) {
+      var now = Date.now(); if (now - lastTap < 400) return; lastTap = now;      // ignore an accidental double tap
       var k = +b.dataset.step, prev = steps[i].name; if (k === i) return;
       setStep(id, p, steps[k].name); render(); if (onChange) onChange();
-      toast('Now on ' + steps[k].name, 'Undo', function () { setStep(id, p, prev); if (onChange) onChange(); });
+      toast('Now on ' + steps[k].name, 'Undo', function () { setStep(id, p, prev); if (Sheet.cur && Sheet.cur.el === el) render(); if (onChange) onChange(); });
     });
-    on(el, '[data-act="pin"]', 'click', function () {
+    on(body, '[data-act="pin"]', 'click', function () {
       toggleSkill(id, p); render(); if (onChange) onChange();
       toast(skillsPinned(id).indexOf(p) !== -1 ? PATHS[p].title + ' added to your workouts' : PATHS[p].title + ' removed from your workouts');
     });
-    on(el, '[data-act="close"]', 'click', function () { Sheet.close(); });
+    on(body, '[data-act="close"]', 'click', function () { Sheet.close(); });
   }
   render();
 }
