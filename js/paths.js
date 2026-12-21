@@ -156,6 +156,13 @@ var PATH_CUES = {
 };
 Object.assign(CUE_LIB, PATH_CUES);
 Object.keys(PATH_CUES).forEach(function (k) { VIDEO_LIB[k] = []; });
+// their own demo videos (they used to borrow the plain push-up / split squat / hip thrust one)
+Object.assign(VIDEO_LIB, {
+  "diamond push-up": ["ocrasqz9bMA"],
+  "feet-elevated push-up": ["4aUUcfwyfE0"],
+  "bulgarian split squat": ["VPhhE6bBzZE"],
+  "single-leg hip thrust": ["jIO6wGeBLHE"]
+});
 
 /* ---------- where you are ---------- */
 function stepIndexOf(p, name) { var st = PATHS[p].steps; for (var i = 0; i < st.length; i++) if (st[i].name === name) return i; return -1; }
