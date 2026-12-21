@@ -364,6 +364,7 @@ function renderMe(v) {
     '<button class="li" data-act="ai">' + I.spark + '<span class="grow">Plan workouts with AI<small>Copy the app’s exercises to ChatGPT, Claude or any AI, paste workouts back</small></span><span class="chev">' + I.chev + '</span></button>' +
     '<button class="li" data-act="people">' + I.users + '<span class="grow">People<small>Switch, add or remove</small></span><span class="chev">' + I.chev + '</span></button>' +
     '<button class="li" data-act="sound">' + (Sound.on() ? I.sound : I.mute) + '<span class="grow">Beeps<small>' + (Sound.on() ? 'On — plays over your music' : 'Off') + '</small></span></button>' +
+    '<button class="li" data-act="timers">' + I.timer + '<span class="grow">Timers<small>' + esc(timerSummary(id)) + '</small></span><span class="chev">' + I.chev + '</span></button>' +
     '<button class="li" data-act="voice">' + (Sound.voice() ? I.sound : I.mute) + '<span class="grow">Voice cues<small>' + (Sound.voice() ? 'On — music may pause while it talks' : 'Off') + '</small></span></button>' +
     '<button class="li" data-act="units">' + I.sliders + '<span class="grow">Run distance<small>' + (unitsFor(id) === 'km' ? 'Kilometres' : 'Miles') + '</small></span></button>' +
     '<button class="li" data-act="backup">' + I.download + '<span class="grow">Back up my data<small>Saves a file you can restore later</small></span></button>' +
@@ -380,6 +381,7 @@ function renderMe(v) {
   on(v, '[data-act="ai"]', 'click', openAIHelper);
   on(v, '[data-act="logrun"]', 'click', function () { logRunFlow(null, false); });
   on(v, '[data-act="sound"]', 'click', function () { Sound.set(!Sound.on()); Sound.unlock(); if (Sound.on()) Sound.chime(); renderTab(); });
+  on(v, '[data-act="timers"]', 'click', function () { openTimers(id); });
   on(v, '[data-act="voice"]', 'click', function () { Sound.setVoice(!Sound.voice()); Sound.unlock(); if (Sound.voice()) Sound.say('Voice cues on'); renderTab(); });
   on(v, '[data-act="units"]', 'click', function () { store.setRaw('trainops:units:' + id, unitsFor(id) === 'km' ? 'mi' : 'km'); renderTab(); });
   on(v, '[data-act="backup"]', 'click', function () {
@@ -546,6 +548,35 @@ function openSetup() {
       '<p class="muted" style="margin:16px 4px 0;font-size:15px">Press and hold any move to swap it. You can redo this anytime by adding yourself again under Me → People.</p></div>' +
       '<div class="foot"><div class="in"><button class="btn" data-act="go">Let’s go</button></div></div>';
     on(el, '[data-act="go"]', 'click', function () { Layers.closeAll(); App.tab = 'today'; renderTab(); });
+  }
+  render();
+}
+
+/* ---------- timers ---------- */
+var TIMER_CHOICES = {
+  holds: [['auto', 'Start on their own', 'A short get-ready countdown, then go'], ['tap', 'Wait for my tap', 'Tap Start when you’re in position']],
+  rest: [['auto', 'Start on its own', 'Counts down, then the next set comes up'], ['tap', 'Wait for my tap', 'Counts up — tap Next set when you’re ready'],
+    ['off', 'No rest timer', 'Go straight to the next set']]
+};
+function timerSummary(id) {
+  var t = timerPrefs(id);
+  return (t.holds === 'tap' ? 'Holds wait for your tap' : 'Holds start on their own') + ' · ' +
+    (t.rest === 'tap' ? 'rests wait for your tap' : t.rest === 'off' ? 'no rest timer' : 'rests start on their own');
+}
+function openTimers(id) {
+  function group(k, title) {
+    var cur = timerPrefs(id)[k];
+    return '<h3 style="font-size:17px;margin:16px 0 4px">' + title + '</h3>' + TIMER_CHOICES[k].map(function (c) {
+      return '<button class="opt" data-k="' + k + '" data-v="' + c[0] + '" aria-pressed="' + (c[0] === cur) + '">' +
+        '<span class="radio' + (c[0] === cur ? ' on' : '') + '"></span><span class="grow">' + c[1] + '<small>' + c[2] + '</small></span></button>';
+    }).join('');
+  }
+  function render() {
+    var el = Sheet.open('<h2>Timers</h2><p class="muted" style="font-size:15px;margin:4px 0 0">How timers behave during your workouts.</p>' +
+      group('holds', 'Holds & stretches') + group('rest', 'Rest between sets') +
+      '<button class="btn soft sm" style="margin-top:18px" data-a="close">Done</button>');
+    on(el, '[data-k]', 'click', function (e, b) { setTimerPref(id, b.dataset.k, b.dataset.v); render(); renderTab(); });
+    on(el, '[data-a="close"]', 'click', function () { Sheet.close(); });
   }
   render();
 }
