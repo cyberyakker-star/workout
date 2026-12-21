@@ -82,7 +82,7 @@ function openOverview(src) {
         (g.kind === 'pair' ? '' : g.items.length + (g.items.length === 1 ? ' move' : ' moves')) + '</span></div>') + '<div class="card grp-b">';
       g.items.forEach(function (it) {
         html += '<div class="mv" role="button" tabindex="0" data-iid="' + it.id + '">' + figHTML(it.name, 56, id) +
-          '<span class="tx"><b>' + esc(it.name) + '</b><small>' + esc(schemeText(it.scheme)) + (it.swapped ? ' · <em>swapped</em>' : pathGoalShort(id, it)) + '</small></span>' +
+          '<span class="tx"><b>' + esc(it.name) + '</b><small>' + esc(schemeText(it.scheme)) + (it.swapped ? ' · <em>swapped</em>' : '') + pathRingHTML(id, it) + '</small></span>' +
           '<button class="more" data-more="' + it.id + '" aria-label="Change ' + esc(it.name) + '">' + I.more + '</button></div>';
       });
       html += '</div></section>';
@@ -150,8 +150,12 @@ function moveInfoHTML(id, name, item) {
     encodeURIComponent(name + ' how to') + '">Find a video</a>';
   return o;
 }
+// A move's sheet: one section at a time — How to · Progress (path moves) · Swap · Sets.
+// mode: 'info' (tap) → How to; 'edit' (⋯ / hold) → Progress for path moves, How to otherwise; 'swap' → Swap.
 function openMoveSheet(ctx, item, mode) {
   var id = ctx.id, canSwap = !item.cool && !!ctx.rd;
+  function isPath() { return !!(item.path && !item.swapped && typeof PATHS !== 'undefined'); }
+  var tab = mode === 'swap' && canSwap ? 'swap' : mode === 'edit' && isPath() ? 'progress' : 'how';
   function key() { return ctx.rd.key + '|' + (ctx.loc || 'home') + '|' + item.id; }
   function doSwap(n) {
     var m = modsGet(id), k = key(), prev = m[k] ? clone(m[k]) : null;
@@ -159,21 +163,72 @@ function openMoveSheet(ctx, item, mode) {
     modsSave(id, m); ctx.onChange();
     toast('Swapped to ' + n, 'Undo', function () { var m2 = modsGet(id); if (prev) m2[k] = prev; else delete m2[k]; modsSave(id, m2); ctx.onChange(); });
   }
-  function render() {
-    var p = parseScheme(item.scheme), ed = editsGet(id)[item.name] || {}, mods = modsGet(id), changed = !!(canSwap && mods[key()]) || !!editsGet(id)[item.name];
-    var head = '<div style="display:flex;gap:14px;align-items:center;margin-bottom:6px">' + figHTML(item.name, 76, id) +
-      '<div><h2>' + esc(item.name) + '</h2><div class="muted" data-scheme style="font-size:15px;margin-top:2px">' + esc(schemeText(item.scheme)) + '</div>' +
-      (item.note ? '<div style="font-size:14px;color:var(--ink2);margin-top:4px">' + esc(item.note) + '</div>' : '') + '</div></div>';
-    var info = '<div>' + moveInfoHTML(id, item.name, item) + '</div>';
-    var edit = '';
-    if (canSwap) {
+  var el = Sheet.open('<div class="ms-head" data-head></div><div class="mtabs" role="tablist" aria-label="Move details" data-tabs></div>' +
+    '<div class="ms-body" data-mbody></div><button class="btn soft sm" style="margin-top:18px" data-act="close">Done</button>');
+  on(el, '[data-act="close"]', 'click', function () { Sheet.close(); });
+  function tabs() {
+    var t = [['how', 'How to']];
+    if (isPath()) t.push(['progress', 'Progress']);
+    if (canSwap) t.push(['swap', 'Swap']);
+    t.push(['sets', 'Sets']);
+    return t;
+  }
+  function head() {
+    $('[data-head]', el).innerHTML = figHTML(item.name, 64, id) + '<div><h2>' + esc(item.name) + '</h2>' +
+      '<div class="muted" data-scheme style="font-size:15px;margin-top:2px">' + esc(schemeText(item.scheme)) + '</div></div>';
+  }
+  function renderTabs() {
+    var box = $('[data-tabs]', el);
+    box.innerHTML = tabs().map(function (t) {
+      return '<button role="tab" data-mtab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</button>';
+    }).join('');
+    on(box, '[data-mtab]', 'click', function (e, b) { tab = b.dataset.mtab; renderTabs(); body(); });
+  }
+  function body() {
+    var b = $('[data-mbody]', el);
+    if (tab === 'progress' && isPath()) {
+      b.innerHTML = pathViewHTML(id, item.path) + '<p class="muted" style="font-size:13px;margin:10px 2px 0">Tap any step to switch to it.</p>';
+      wirePathView(b, item.path, function (k) {
+        var st = PATHS[item.path].steps[k], prev = currentStep(id, item.path).name, sets = parseScheme(item.scheme).sets || 3;
+        setStep(id, item.path, st.name);
+        item.name = item.base = st.name; item.scheme = schemeWithEdits(id, st.name, stepScheme(st, sets));
+        head(); body(); ctx.onChange();
+        toast('Now on ' + st.name, 'Undo', function () { setStep(id, item.path, prev); ctx.onChange(); Sheet.close(); });
+      });
+      return;
+    }
+    if (tab === 'swap' && canSwap) {
       var alts = swapOptions(item.name);
-      edit += '<h3 style="font-size:17px;margin:18px 0 8px">Swap for</h3>' + eqChipsHTML(alts) + '<div class="swaps">' + alts.map(function (n) {
+      b.innerHTML = eqChipsHTML(alts) + '<div class="swaps">' + alts.map(function (n) {
         return '<button data-swap="' + esc(n) + '" data-eq="' + eqOf(n) + '">' + figHTML(n, 72, id) + '<span>' + esc(n) + '</span><small>' + EQ_NAMES[eqOf(n)] + '</small></button>'; }).join('') +
         '<button data-act="more" class="more-tile"><i>' + I.more + '</i><span>More</span><small>All exercises</small></button></div>';
+      on(b, '[data-swap]', 'click', function (e, t) { Sheet.close(); doSwap(t.dataset.swap); });
+      wireEqChips(b, function (q) {
+        $$('[data-swap]', b).forEach(function (t) { t.style.display = !q || t.dataset.eq === q ? '' : 'none'; });
+        var sw = $('.swaps', b); if (sw) sw.scrollLeft = 0;
+      });
+      on(b, '[data-act="more"]', 'click', function () {
+        Sheet.close();
+        openCatalog({ title: 'Swap ' + item.name, sub: 'Pick anything. It replaces ' + item.name + ' in this workout.', current: item.name,
+          onPick: function (n) { Layers.pop(); if (n !== item.name) doSwap(n); } });
+      });
+      return;
     }
-    // sets / reps / seconds — saved straight away, for this move everywhere
-    var rows = '';
+    if (tab === 'sets') { b.innerHTML = setsHTML(); wireSets(b); return; }
+    // How to: the tips, and the demo only when asked for
+    var cues = cuesFor(item), v = videoFor(item.name);
+    b.innerHTML = (cues && cues.length ? '<ul class="cues">' + cues.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '') +
+      (v ? '<div data-vbox><button class="btn soft sm" data-act="vid">' + I.play + 'Watch demo</button></div>'
+        : '<a class="link" style="display:inline-block;padding-left:0" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' +
+          encodeURIComponent(item.name + ' how to') + '">Find a video</a>');
+    on(b, '[data-act="vid"]', 'click', function () {
+      var box = $('[data-vbox]', b); box.innerHTML = videoHTML(v); wireVideo(box);
+      var vb = $('.vid', box); if (vb) vb.click();
+    });
+  }
+  // sets / reps / seconds — saved straight away, for this move everywhere
+  function setsHTML() {
+    var p = parseScheme(item.scheme), ed = editsGet(id)[item.name] || {}, rows = '';
     if (p.kind === 'timed') {
       var w0 = p.phases.filter(function (x) { return x.kind === 'work'; })[0];
       var setsT = ed.sets || ((String(item.scheme).match(/^(\d+)\s*×/) || [])[1] | 0) || 1;
@@ -182,46 +237,33 @@ function openMoveSheet(ctx, item, mode) {
       rows += stepRow('Sets', ed.sets || p.sets || 1, 'sets');
       if (p.kind === 'reps') rows += stepRow('Reps', ed.reps != null ? ed.reps : p.lo, 'reps');
     } else if (p.kind === 'count' && p.sets > 1) rows += stepRow('Sets', ed.sets || p.sets, 'sets');
-    if (rows) edit += '<h3 style="font-size:17px;margin:18px 0 2px">Sets &amp; reps</h3>' + rows +
-      '<p class="muted" style="font-size:13px;margin:0 0 6px">Changes apply wherever ' + esc(item.name) + ' shows up.</p>';
-    var acts = '';
-    if (item.path && !item.swapped && typeof PATHS !== 'undefined') edit = pathSummaryHTML(id, item.path, parseScheme(item.scheme).sets) + edit;
-    if (canSwap) acts += '<button class="opt danger" data-act="rm">' + I.trash + 'Remove from this workout</button>';
-    if (changed) acts += '<button class="opt" data-act="reset">' + I.reset + 'Reset to original</button>';
-    var html = head + (mode === 'edit' ? edit + acts + '<h3 style="font-size:17px;margin:18px 0 0">How to do it</h3>' + info : info + edit + acts) +
-      '<button class="btn soft sm" style="margin-top:18px" data-act="close">Done</button>';
-    var el = Sheet.open(html);
-    wireVideo(el);
-    on(el, '[data-act="close"]', 'click', function () { Sheet.close(); });
-    on(el, '[data-swap]', 'click', function (e, b) { Sheet.close(); doSwap(b.dataset.swap); });
-    on(el, '[data-act="path"]', 'click', function () { Sheet.close(); openPath(item.path, ctx.onChange); });
-    wireEqChips(el, function (q) {
-      $$('[data-swap]', el).forEach(function (t) { t.style.display = !q || t.dataset.eq === q ? '' : 'none'; });
-      var sw = $('.swaps', el); if (sw) sw.scrollLeft = 0;
-    });
-    on(el, '[data-act="more"]', 'click', function () {
-      Sheet.close();
-      openCatalog({ title: 'Swap ' + item.name, sub: 'Pick anything. It replaces ' + item.name + ' in this workout.', current: item.name,
-        onPick: function (n) { Layers.pop(); if (n !== item.name) doSwap(n); } });
-    });
-    on(el, '[data-act="rm"]', 'click', function () {
+    var hist = setsGet(id)[item.name], mods = modsGet(id), changed = !!(canSwap && mods[key()]) || !!editsGet(id)[item.name];
+    return (rows ? rows + '<p class="muted" style="font-size:13px;margin:0 0 6px">Changes apply wherever ' + esc(item.name) + ' shows up.</p>' : '') +
+      (hist && hist.last ? '<p class="muted" style="margin:10px 0 4px;font-size:15px">Last time: ' + (hist.last.w ? hist.last.w + ' lb × ' : '') + hist.last.r +
+        ' reps (' + daysAgoText(hist.last.d) + ')' + (hist.best && hist.best.w ? ' · Best: ' + hist.best.w + ' lb × ' + hist.best.r : '') + '</p>' : '') +
+      (canSwap ? '<button class="opt danger" data-act="rm">' + I.trash + 'Remove from this workout</button>' : '') +
+      (changed ? '<button class="opt" data-act="reset">' + I.reset + 'Reset to original</button>' : '');
+  }
+  function wireSets(b) {
+    var p = parseScheme(item.scheme);
+    on(b, '[data-act="rm"]', 'click', function () {
       var m = modsGet(id), k = key(), prev = m[k] ? clone(m[k]) : null;
       m[k] = { rm: 1 }; modsSave(id, m); Sheet.close(); ctx.onChange();
       toast('Removed ' + item.name, 'Undo', function () { var m2 = modsGet(id); if (prev) m2[k] = prev; else delete m2[k]; modsSave(id, m2); ctx.onChange(); });
     });
-    on(el, '[data-act="reset"]', 'click', function () {
+    on(b, '[data-act="reset"]', 'click', function () {
       var m = modsGet(id); delete m[key()]; modsSave(id, m);
       var e2 = editsGet(id); delete e2[item.name]; editsSave(id, e2);
       Sheet.close(); ctx.onChange(); toast('Back to the original');
     });
-    on(el, '[data-step]', 'click', function (e, b) {
-      var f = b.dataset.step, d = +b.dataset.d, all = editsGet(id), cur = all[item.name] || {};
-      var span = $('[data-val="' + f + '"]', el), v = +span.textContent;
+    on(b, '[data-step]', 'click', function (e, t) {
+      var f = t.dataset.step, d = +t.dataset.d, all = editsGet(id), cur = all[item.name] || {};
+      var span = $('[data-val="' + f + '"]', b), v = +span.textContent;
       var lim = { sets: [1, 8, 1], reps: [1, 60, 1], secs: [10, 300, 5] }[f];
       v = Math.max(lim[0], Math.min(lim[1], v + d * lim[2]));
       span.textContent = v;
       cur[f] = v;
-      if (f !== 'sets' && cur.sets == null) cur.sets = +($('[data-val="sets"]', el) || { textContent: 1 }).textContent;
+      if (f !== 'sets' && cur.sets == null) cur.sets = +($('[data-val="sets"]', b) || { textContent: 1 }).textContent;
       if (f === 'sets' && p.kind === 'timed' && cur.secs == null) { var w1 = p.phases.filter(function (x) { return x.kind === 'work'; })[0]; cur.secs = w1 ? w1.secs : 30; }
       all[item.name] = cur; editsSave(id, all);
       item.scheme = schemeWithEdits(id, item.name, itemBaseScheme(ctx, item) || item.scheme);
@@ -233,7 +275,7 @@ function openMoveSheet(ctx, item, mode) {
     return '<div class="stepper-row"><b>' + label + '</b><div class="step"><button data-step="' + f + '" data-d="-1" aria-label="Fewer ' + label.toLowerCase() + '">−</button>' +
       '<span data-val="' + f + '">' + val + '</span><button data-step="' + f + '" data-d="1" aria-label="More ' + label.toLowerCase() + '">+</button></div></div>';
   }
-  render();
+  head(); renderTabs(); body();
 }
 // the plan's own scheme for an item (before personal sets/reps edits)
 function itemBaseScheme(ctx, item) {
@@ -245,6 +287,7 @@ function itemBaseScheme(ctx, item) {
     if (item.cool) { var cd = COOLDOWNS[ctx.id + ':' + ctx.rd.key] || COOLDOWNS['default:strength']; return cd[+item.id.split('_')[1]][1]; }
     var d = sessions(ctx.id).filter(function (x) { return x.key === ctx.rd.key; })[0];
     var raw = d.groups[item.gi].items[item.xi];
+    if (raw && raw.path && typeof pathItem === 'function') return pathItem(ctx.id, raw).scheme;
     return itemAt(raw, ctx.loc, locsOf(ctx.id)).scheme;
   } catch (e) { return null; }
 }
@@ -388,7 +431,7 @@ function startPlayer(src, rd, st, resume, onExit) {
     on(sh, '[data-m="edit"]', 'click', function () {
       Sheet.close();
       if (timer && !timer.paused()) { timer.pause(); updatePause(); }
-      openMoveSheet({ id: id, src: src, rd: rd, loc: st.loc, onChange: rebuild }, s.it, 'edit');
+      openMoveSheet({ id: id, src: src, rd: rd, loc: st.loc, onChange: rebuild }, s.it, 'swap');
     });
     on(sh, '[data-m="cool"]', 'click', function () { Sheet.close(); finish(); });
     on(sh, '[data-m="finish"]', 'click', function () { Sheet.close(); if (confirm('Finish now and log this workout?')) finish(); });

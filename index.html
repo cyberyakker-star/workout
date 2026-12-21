@@ -132,22 +132,39 @@ h1,h2,h3{font-family:var(--round);margin:0}
 .seg button{flex:1 1 0;height:44px;border:0;border-radius:999px;background:transparent;color:var(--ink2);font-weight:600;font-size:15px;cursor:pointer}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(21,24,29,.14)}
 .segs{display:flex;flex-direction:column;gap:10px;margin-top:16px}
-.pdots{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 3px}
-.pdots i{width:9px;height:9px;border-radius:999px;background:var(--line)}
-.pdots i.done{background:var(--accent)}
-.pdots i.cur{background:transparent;box-shadow:inset 0 0 0 2.5px var(--accent)}
+.mtabs{display:flex;gap:4px;padding:4px;margin:14px 0 4px;background:var(--soft);border-radius:999px}
+.mtabs button{flex:1 1 0;height:38px;border:0;border-radius:999px;background:transparent;color:var(--ink2);font-weight:600;font-size:14px;cursor:pointer}
+.mtabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(21,24,29,.14)}
+.ms-head{display:flex;gap:14px;align-items:center}
+.ms-body{min-height:120px;padding-top:8px}
+.ms-body .btn svg{width:18px;height:18px}
+.pbar{display:block;height:8px;border-radius:999px;background:var(--soft);overflow:hidden;margin:8px 0 6px}
+.pbar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.pring{width:16px;height:16px;vertical-align:-3px;margin-left:6px;transform:rotate(-90deg)}
+.pring circle{fill:none;stroke:var(--line);stroke-width:3}
+.pring circle.v{stroke:var(--accent);stroke-linecap:round}
+.pv{position:relative;margin-top:6px}
+.pv-done{display:flex;align-items:center;gap:8px;width:100%;padding:10px 6px;border:0;background:none;color:var(--accent);font-weight:700;font-size:15px;cursor:pointer;text-align:left}
+.pv-done svg{width:18px;height:18px}
+.pv-done svg:last-child{margin-left:auto;color:var(--muted);transition:transform .2s}
+.pv-done.open svg:last-child{transform:rotate(180deg)}
+.pv-cur{display:flex;align-items:center;gap:14px;padding:14px;border-radius:20px;background:var(--tint);margin:4px 0}
+.pv-cur b{display:block;font-size:18px;margin-top:2px}
+.pv-cur small{display:block;color:var(--ink2);font-size:13px;line-height:1.35}
+.pv-row{display:flex;align-items:center;gap:12px;width:100%;padding:6px 6px 6px 18px;border:0;background:none;text-align:left;cursor:pointer;color:var(--ink);position:relative}
+.pv-row::before{content:'';position:absolute;left:39px;top:-4px;height:10px;border-left:2px dashed var(--line)}
+.pv-row b{display:block;font-size:15px;font-weight:600}
+.pv-row small{display:block;color:var(--muted);font-size:13px}
+.pv-row > svg:not(.fig){width:18px;height:18px;color:var(--muted);flex-shrink:0}
+.pv-row.locked .fig{opacity:.5}
+.pv-row.locked b{color:var(--ink2)}
+.pv-row.done > svg:not(.fig){color:var(--accent)}
+.pv-row .grow{flex:1;min-width:0}
+.pv-cur .grow{flex:1;min-width:0}
 .pcard{display:flex;align-items:center;gap:14px;padding:12px 16px 12px 12px;width:100%;margin-bottom:10px;border:0;text-align:left;cursor:pointer;color:var(--ink)}
 .pcard b{display:block;font-size:17px;margin-top:2px}
 .pcard small{display:block;color:var(--muted);font-size:13px;line-height:1.35}
-.plist{margin-top:4px}
-.pstep{display:flex;align-items:center;gap:12px;width:100%;padding:8px 6px;border:0;border-top:1px solid var(--soft);background:none;text-align:left;cursor:pointer;color:var(--ink)}
-.pstep b{display:block;font-size:16px;font-weight:600}
-.pstep small{display:block;color:var(--muted);font-size:13px}
-.pstep.locked .fig{opacity:.5}
-.pstep.cur{background:var(--tint);border-radius:14px;border-top-color:transparent}
-.pstep.cur + .pstep{border-top-color:transparent}
-.pmark svg{width:20px;height:20px;color:var(--accent)}
-.pstep.locked .pmark svg{color:var(--muted)}
+.pcard .chev{color:var(--muted)}
 .unlock{padding:14px 16px}
 .unlock-h{display:flex;align-items:center;gap:8px;font-size:17px;color:var(--accent)}
 .unlock-h svg{width:22px;height:22px}
@@ -155,7 +172,7 @@ h1,h2,h3{font-family:var(--round);margin:0}
 .unlock-r{display:flex;align-items:center;gap:12px;margin-top:10px}
 .unlock-r b{display:block;font-size:17px}
 .unlock-r small{display:block;color:var(--muted);font-size:13px}
-.pcard .grow,.pstep .grow,.unlock-r .grow{flex:1;min-width:0}
+.pcard .grow,.unlock-r .grow{flex:1;min-width:0}
 .unlock-r .link{white-space:nowrap;padding:8px 4px}
 .lvl-note{margin:0 6px;font-size:15px;line-height:1.4;color:var(--ink2)}
 .lvl-note b{font-weight:700;color:var(--ink)}
@@ -333,32 +350,32 @@ h1,h2,h3{font-family:var(--round);margin:0}
 </nav>
 <div id="layers"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script>window.BUILD='20261221b';</script>
-<script src="js/data.js?v=20261221b"></script>
-<script src="js/figures.js?v=20261221b"></script>
-<script src="js/poses/upper.js?v=20261221b"></script>
-<script src="js/poses/lower.js?v=20261221b"></script>
-<script src="js/poses/stretchA.js?v=20261221b"></script>
-<script src="js/poses/stretchB.js?v=20261221b"></script>
-<script src="js/poses/kot.js?v=20261221b"></script>
-<script src="js/poses/power.js?v=20261221b"></script>
-<script src="js/poses/variants.js?v=20261221b"></script>
-<script src="js/poses/baby.js?v=20261221b"></script>
-<script src="js/poses/elasta.js?v=20261221b"></script>
-<script src="js/poses/simple.js?v=20261221b"></script>
-<script src="js/poses/paths.js?v=20261221b"></script>
-<script src="js/stretch.js?v=20261221b"></script>
-<script src="js/levels.js?v=20261221b"></script>
-<script src="js/baby.js?v=20261221b"></script>
-<script src="js/elasta.js?v=20261221b"></script>
-<script src="js/paths.js?v=20261221b"></script>
-<script src="js/simple.js?v=20261221b"></script>
-<script src="js/core.js?v=20261221b"></script>
-<script src="js/ui.js?v=20261221b"></script>
-<script src="js/player.js?v=20261221b"></script>
-<script src="js/catalog.js?v=20261221b"></script>
-<script src="js/progress.js?v=20261221b"></script>
-<script src="js/app.js?v=20261221b"></script>
+<script>window.BUILD='20261221c';</script>
+<script src="js/data.js?v=20261221c"></script>
+<script src="js/figures.js?v=20261221c"></script>
+<script src="js/poses/upper.js?v=20261221c"></script>
+<script src="js/poses/lower.js?v=20261221c"></script>
+<script src="js/poses/stretchA.js?v=20261221c"></script>
+<script src="js/poses/stretchB.js?v=20261221c"></script>
+<script src="js/poses/kot.js?v=20261221c"></script>
+<script src="js/poses/power.js?v=20261221c"></script>
+<script src="js/poses/variants.js?v=20261221c"></script>
+<script src="js/poses/baby.js?v=20261221c"></script>
+<script src="js/poses/elasta.js?v=20261221c"></script>
+<script src="js/poses/simple.js?v=20261221c"></script>
+<script src="js/poses/paths.js?v=20261221c"></script>
+<script src="js/stretch.js?v=20261221c"></script>
+<script src="js/levels.js?v=20261221c"></script>
+<script src="js/baby.js?v=20261221c"></script>
+<script src="js/elasta.js?v=20261221c"></script>
+<script src="js/paths.js?v=20261221c"></script>
+<script src="js/simple.js?v=20261221c"></script>
+<script src="js/core.js?v=20261221c"></script>
+<script src="js/ui.js?v=20261221c"></script>
+<script src="js/player.js?v=20261221c"></script>
+<script src="js/catalog.js?v=20261221c"></script>
+<script src="js/progress.js?v=20261221c"></script>
+<script src="js/app.js?v=20261221c"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js?v=' + window.BUILD).catch(function () {}); });

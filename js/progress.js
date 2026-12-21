@@ -1,55 +1,77 @@
-/* Progress tab and path sheets: see every path, where you are on it, and jump to any step. */
-function pathDotsHTML(p, cur) {
-  return '<span class="pdots" aria-hidden="true">' + PATHS[p].steps.map(function (s, k) {
-    return '<i class="' + (k < cur ? 'done' : k === cur ? 'cur' : '') + '"></i>';
-  }).join('') + '</span>';
-}
+/* How progress on a path is shown: a vertical path (finished steps folded away,
+   your step as a card with a "how close" bar, the next steps locked below),
+   a small ring on workout rows, and the Progress tab. */
+
 // the next step's goal, in words ("12 reps on every set", "hold 20s in 3 workouts")
 function goalWords(st) {
   return st.hold ? 'hold ' + st.hold + 's' + (st.side ? ' per side' : '') + ' in ' + HOLD_SESSIONS + ' workouts'
     : topReps(st) + ' reps' + (st.side ? ' per side' : '') + ' on every set';
 }
-// short goal shown under a path move in a workout
-function pathGoalShort(id, it) {
-  if (!it.path || typeof PATHS === 'undefined') return '';
-  var i = stepIndexOf(it.path, it.name), steps = PATHS[it.path].steps;
-  if (i === -1) return '';
-  if (!steps[i + 1]) return ' · top of the path';
-  var st = steps[i];
-  return st.hold ? ' · next step after ' + HOLD_SESSIONS + ' workouts' : ' · next step at ' + stepGoal(st, parseScheme(it.scheme).sets);
+// how close you are to unlocking the next step, from your last workout on this step
+function stepProgress(id, p) {
+  var st = currentStep(id, p), next = PATHS[p].steps[stepIndex(id, p) + 1];
+  if (!next) return { frac: 1, text: 'Top of the path — keep it strong', top: true };
+  if (st.hold) {
+    var hd = ((cfgGet(id).holdDone || {})[p + '|' + st.name] || {}).n || 0;
+    return { frac: Math.min(1, hd / HOLD_SESSIONS), text: hd + ' of ' + HOLD_SESSIONS + ' workouts done · hold ' + st.hold + 's' + (st.side ? ' per side' : '') };
+  }
+  var top = +topReps(st), hist = (setsGet(id)[st.name] || {}).hist || [], h = hist[hist.length - 1];
+  if (!h) return { frac: 0, text: 'Not tried yet · goal: ' + top + ' reps on every set' };
+  var lo = h.min != null ? h.min : h.r, hi = h.r;
+  return { frac: Math.max(0, Math.min(1, lo / top)), text: 'Last time: ' + (lo === hi ? hi : lo + '–' + hi) + ' reps · goal: ' + top + ' on every set' };
 }
-// the path block inside a move's sheet
-function pathSummaryHTML(id, p, sets) {
-  var i = stepIndex(id, p), steps = PATHS[p].steps, next = steps[i + 1];
-  return '<h3 style="font-size:17px;margin:18px 0 6px">' + esc(PATHS[p].title) + ' path</h3>' + pathDotsHTML(p, i) +
-    '<p class="muted" style="font-size:15px;margin:8px 0 2px">' + (next ? 'Next: <b style="color:var(--ink)">' + esc(next.name) + '</b> when you hit ' + esc(stepGoal(steps[i], sets)) :
-      'You’re at the top of this path.') + '</p>' +
-    '<button class="opt" data-act="path">' + I.chev + 'See the whole path</button>';
+function barHTML(frac) { return '<span class="pbar" aria-hidden="true"><i style="width:' + Math.round(frac * 100) + '%"></i></span>'; }
+// small ring next to a path move's sets in a workout list
+function pathRingHTML(id, it) {
+  if (!it.path || it.swapped || typeof PATHS === 'undefined' || stepIndexOf(it.path, it.name) === -1) return '';
+  var f = stepProgress(id, it.path).frac, C = 2 * Math.PI * 7;
+  return '<svg class="pring" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7"/>' +
+    (f > 0.02 ? '<circle class="v" cx="9" cy="9" r="7" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '"/>' : '') + '</svg>';
 }
-// every step of a path; tap one to make it your step.
-// The sheet updates in place (no reopening), so it keeps its scroll and a quick second tap lands where you aimed.
+// the vertical path
+function pathViewHTML(id, p) {
+  var steps = PATHS[p].steps, i = stepIndex(id, p), st = steps[i], pr = stepProgress(id, p);
+  var o = '<div class="pv">';
+  if (i > 0) {
+    o += '<button class="pv-done" data-showdone>' + I.check + '<span>' + i + (i === 1 ? ' step' : ' steps') + ' done</span>' + I.down + '</button>' +
+      '<div class="pv-donelist" hidden>' + steps.slice(0, i).map(function (s, k) {
+        return '<button class="pv-row done" data-step="' + k + '">' + figHTML(s.name, 40, id) + '<span class="grow"><b>' + esc(s.name) + '</b></span>' + I.check + '</button>';
+      }).join('') + '</div>';
+  }
+  o += '<div class="pv-cur">' + figHTML(st.name, 64, id) + '<span class="grow"><span class="cap">You’re here</span><b>' + esc(st.name) + '</b>' +
+    barHTML(pr.frac) + '<small>' + esc(pr.text) + '</small></span></div>';
+  o += steps.slice(i + 1).map(function (s, j) {
+    var k = i + 1 + j;
+    return '<button class="pv-row locked" data-step="' + k + '">' + figHTML(s.name, 40, id) + '<span class="grow"><b>' + esc(s.name) + '</b>' +
+      (j === 0 ? '<small>Unlocks at ' + esc(goalWords(st)) + '</small>' : '') + '</span>' + I.lock + '</button>';
+  }).join('');
+  return o + '</div>';
+}
+var _lastPathTap = 0;     // shared, so it survives the view redrawing after a tap
+function wirePathView(root, p, onPick) {
+  on(root, '[data-showdone]', 'click', function (e, b) {
+    var list = $('.pv-donelist', root); list.hidden = !list.hidden; b.classList.toggle('open', !list.hidden);
+  });
+  on(root, '[data-step]', 'click', function (e, b) {
+    var now = Date.now(); if (now - _lastPathTap < 400) return; _lastPathTap = now;     // ignore an accidental double tap
+    var k = +b.dataset.step; if (k === stepIndex(App.id, p)) return;
+    onPick(k);
+  });
+}
+// a whole path on its own (from the Progress tab); tap a step to switch to it
 function openPath(p, onChange) {
-  var id = App.id, el = Sheet.open('<div data-pbody></div>'), lastTap = 0;
+  var id = App.id, el = Sheet.open('<div data-pbody></div>');
   function render() {
-    var i = stepIndex(id, p), steps = PATHS[p].steps, pinned = skillsPinned(id).indexOf(p) !== -1;
-    var body = $('[data-pbody]', el), y = el.scrollTop;
-    body.innerHTML = '<h2>' + esc(PATHS[p].title) + '</h2>' + pathDotsHTML(p, i) +
-      '<p class="muted" style="font-size:14px;margin:6px 0 4px">Tap any step to switch to it.</p><div class="plist">' +
-      steps.map(function (s, k) {
-        var state = k < i ? 'done' : k === i ? 'cur' : 'locked';
-        return '<button class="pstep ' + state + '" data-step="' + k + '">' + figHTML(s.name, 44, id) + '<span class="grow"><b>' + esc(s.name) + '</b><small>' +
-          (state === 'done' ? 'Done' : state === 'cur' ? 'You’re here' + (steps[k + 1] ? ' · next at ' + esc(goalWords(s)) : '') :
-            esc(s.hold ? 'Hold ' + s.hold + 's' + (s.side ? ' per side' : '') : s.reps + ' reps' + (s.side ? ' per side' : ''))) + '</small></span>' +
-          '<span class="pmark">' + (state === 'done' ? I.check : state === 'cur' ? '' : I.lock) + '</span></button>';
-      }).join('') + '</div>' +
+    var pinned = skillsPinned(id).indexOf(p) !== -1, body = $('[data-pbody]', el), y = el.scrollTop;
+    body.innerHTML = '<h2>' + esc(PATHS[p].title) + '</h2>' + pathViewHTML(id, p) +
+      '<p class="muted" style="font-size:13px;margin:10px 2px 0">Tap any step to switch to it.</p>' +
       (PATHS[p].skill ? '<button class="btn ' + (pinned ? 'soft' : '') + ' sm" style="margin-top:14px" data-act="pin">' +
         (pinned ? 'Stop practising in my workouts' : 'Practise this in my workouts') + '</button>' +
         '<p class="muted" style="font-size:13px;margin:6px 0 0;text-align:center">Up to 2 skills, right after the warm-up.</p>' : '') +
       '<button class="btn soft sm" style="margin-top:12px" data-act="close">Done</button>';
     el.scrollTop = y;
-    on(body, '[data-step]', 'click', function (e, b) {
-      var now = Date.now(); if (now - lastTap < 400) return; lastTap = now;      // ignore an accidental double tap
-      var k = +b.dataset.step, prev = steps[i].name; if (k === i) return;
+    wirePathView(body, p, function (k) {
+      var steps = PATHS[p].steps, prev = currentStep(id, p).name;
       setStep(id, p, steps[k].name); render(); if (onChange) onChange();
       toast('Now on ' + steps[k].name, 'Undo', function () { setStep(id, p, prev); if (Sheet.cur && Sheet.cur.el === el) render(); if (onChange) onChange(); });
     });
@@ -64,10 +86,10 @@ function openPath(p, onChange) {
 function renderProgress(v) {
   var id = App.id, pinned = skillsPinned(id);
   function card(p) {
-    var i = stepIndex(id, p), steps = PATHS[p].steps, st = steps[i], next = steps[i + 1];
+    var i = stepIndex(id, p), steps = PATHS[p].steps, st = steps[i], next = steps[i + 1], pr = stepProgress(id, p);
     return '<button class="card pcard" data-path="' + p + '">' + figHTML(st.name, 64, id) + '<span class="grow"><span class="cap">' + esc(PATHS[p].title) +
-      (pinned.indexOf(p) !== -1 ? ' · practising' : '') + '</span><b>' + esc(st.name) + '</b>' + pathDotsHTML(p, i) +
-      '<small>' + (next ? 'Next: ' + esc(next.name) + ' — ' + esc(goalWords(st)) : 'Top of the path') + '</small></span></button>';
+      (pinned.indexOf(p) !== -1 ? ' · practising' : '') + '</span><b>' + esc(st.name) + '</b>' + barHTML(pr.frac) +
+      '<small>' + (next ? 'Next: ' + esc(next.name) : 'Top of the path') + '</small></span><span class="chev">' + I.chev + '</span></button>';
   }
   var done = 0, total = 0;
   PATH_ORDER.concat(SKILL_ORDER).forEach(function (p) { done += stepIndex(id, p); total += PATHS[p].steps.length - 1; });
