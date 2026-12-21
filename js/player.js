@@ -140,16 +140,8 @@ function openOverview(src) {
 function sameSrc(a, b) { return a && b && a.type === b.type && a.key === b.key && a.rid === b.rid; }
 
 /* ---------- move sheet: how-to + change it ---------- */
-function moveInfoHTML(id, name, item) {
-  var cues = cuesFor(item || { name: name }), v = videoFor(name), hist = setsGet(id)[name];
-  var o = '';
-  if (cues && cues.length) o += '<ul class="cues">' + cues.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>';
-  if (hist && hist.last) o += '<p class="muted" style="margin:12px 0 0;font-size:15px">Last time: ' + (hist.last.w ? hist.last.w + ' lb × ' : '') + hist.last.r +
-    ' reps (' + daysAgoText(hist.last.d) + ')' + (hist.best && hist.best.w ? ' · Best: ' + hist.best.w + ' lb × ' + hist.best.r : '') + '</p>';
-  o += v ? videoHTML(v) : '<a class="link" style="display:inline-block;padding-left:0" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' +
-    encodeURIComponent(name + ' how to') + '">Find a video</a>';
-  return o;
-}
+// how to do a move (demo, what it works, steps, what to avoid) — see howto.js
+function moveInfoHTML(id, name, item) { return howToHTML(id, name, item); }
 // A move's sheet: one section at a time — How to · Progress (path moves) · Swap · Sets.
 // mode: 'info' (tap) → How to; 'edit' (⋯ / hold) → Progress for path moves, How to otherwise; 'swap' → Swap.
 function openMoveSheet(ctx, item, mode) {
@@ -215,16 +207,9 @@ function openMoveSheet(ctx, item, mode) {
       return;
     }
     if (tab === 'sets') { b.innerHTML = setsHTML(); wireSets(b); return; }
-    // How to: the tips, and the demo only when asked for
-    var cues = cuesFor(item), v = videoFor(item.name);
-    b.innerHTML = (cues && cues.length ? '<ul class="cues">' + cues.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '') +
-      (v ? '<div data-vbox><button class="btn soft sm" data-act="vid">' + I.play + 'Watch demo</button></div>'
-        : '<a class="link" style="display:inline-block;padding-left:0" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' +
-          encodeURIComponent(item.name + ' how to') + '">Find a video</a>');
-    on(b, '[data-act="vid"]', 'click', function () {
-      var box = $('[data-vbox]', b); box.innerHTML = videoHTML(v); wireVideo(box);
-      var vb = $('.vid', box); if (vb) vb.click();
-    });
+    // How to: demo on top, what it works and needs, numbered steps, the mistake to avoid
+    b.innerHTML = howToHTML(id, item.name, item);
+    wireVideo(b);
   }
   // sets / reps / seconds — saved straight away, for this move everywhere
   function setsHTML() {
