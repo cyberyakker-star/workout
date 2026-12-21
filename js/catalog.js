@@ -128,8 +128,7 @@ function openCatalog(opts) {
 function openLibrary() {
   var id = App.id;
   openCatalog({ title: 'Exercise library', onPick: function (n) {
-    var sh = Sheet.open('<div style="display:flex;gap:14px;align-items:center">' + figHTML(n, 76, id) + '<div><h2>' + esc(n) + '</h2><div class="muted" style="font-size:15px">' +
-      EQ_NAMES[eqOf(n)] + '</div></div></div>' + moveInfoHTML(id, n, { name: n }) + '<button class="btn soft sm" style="margin-top:18px" data-a="close">Done</button>');
+    var sh = Sheet.open('<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px">' + figHTML(n, 64, id) + '<h2>' + esc(n) + '</h2></div>' + moveInfoHTML(id, n, { name: n }) + '<button class="btn soft sm" style="margin-top:18px" data-a="close">Done</button>');
     wireVideo(sh); on(sh, '[data-a="close"]', 'click', function () { Sheet.close(); });
   } });
 }
