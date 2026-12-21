@@ -324,8 +324,10 @@ function startPlayer(src, rd, st, resume, onExit) {
   var skipped = {}; ((resume && resume.skipped) || []).forEach(function (k) { skipped[k] = 1; });
   function isSkipped(s) { return !!(s && s.it && skipped[s.it.id]); }
   // from j on, the first step to actually show: no skipped moves, no rest that only leads to skipped moves
+  var noRest = timerPrefs(id).rest === 'off';
   function live(j) {
     while (j < steps.length) {
+      if (steps[j].rest && noRest) { j++; continue; }
       if (steps[j].rest) {
         var k = j + 1; while (k < steps.length && !steps[k].rest && isSkipped(steps[k])) k++;
         if (k >= steps.length || steps[k].rest) { j = k; continue; }
@@ -440,6 +442,22 @@ function startPlayer(src, rd, st, resume, onExit) {
       '<div class="pl-ctrl"><button class="round-btn" data-act="add" aria-label="Add 15 seconds"><span style="font-weight:800;font-size:15px">+15s</span></button>' +
       '<button class="btn" data-act="skip">Skip rest</button></div></div>';
     wireCommon(s);
+    if (timerPrefs(id).rest === 'tap') {        // wait for you: count up, nudge once at the suggested rest
+      var t0 = Date.now(), nudged = false, iv = null;
+      $('.pl-ctrl', el).innerHTML = '<button class="btn" data-act="skip">' + (nx && nx.set > 1 ? 'Next set' : 'Next move') + '</button>';
+      $('[data-t]', el).textContent = fmtSecs(0); setRing(0);
+      $('.pl-lab', el).textContent = 'Rest · suggested ' + fmtSecs(s.rest);
+      iv = setInterval(function () {
+        if (closed) { clearInterval(iv); return; }
+        var sec = Math.floor((Date.now() - t0) / 1000);
+        var tEl = $('[data-t]', el); if (tEl) tEl.textContent = fmtSecs(sec);
+        setRing(Math.min(1, sec / s.rest));
+        if (!nudged && sec >= s.rest) { nudged = true; Sound.chime(); Sound.say(nx ? 'Ready when you are' : ''); }
+      }, 250);
+      timer = { stop: function () { clearInterval(iv); }, paused: function () { return false; }, toggle: function () { return false; }, add: function () {}, pause: function () {}, resume: function () {} };
+      on(el, '[data-act="skip"]', 'click', function () { go(i + 1); });
+      return;
+    }
     var said = false;
     timer = Countdown(s.rest, function (left, total) {
       $('[data-t]', el).textContent = fmtSecs(left); setRing(left / total);
@@ -451,15 +469,20 @@ function startPlayer(src, rd, st, resume, onExit) {
 
   function showTimed(s) {
     var it = s.it, phases = s.p.phases, isFlow = s.g.kind === 'flow' || s.g.kind === 'cool';
+    var waitForTap = timerPrefs(id).holds === 'tap';
     var ready = firstTimed ? 10 : 5; firstTimed = false;
-    var seq = [{ kind: 'ready', lab: 'Get ready', secs: ready }].concat(phases), k = 0;
+    var seq = (waitForTap ? [] : [{ kind: 'ready', lab: 'Get ready', secs: ready }]).concat(phases), k = 0;
     el.innerHTML = '<div class="pl">' + header(s) + ring(1, '', it.name) + nameRow(it) +
-      '<div class="pl-lab" data-lab>Get ready</div><div class="pl-big" data-t>' + fmtSecs(ready) + '</div>' +
+      '<div class="pl-lab" data-lab>' + (waitForTap ? 'Tap start when you’re in position' : 'Get ready') + '</div>' +
+      '<div class="pl-big" data-t>' + fmtSecs(waitForTap ? seq[0].secs : ready) + '</div>' +
       '<div class="pl-ctrl"><button class="txt-btn" data-act="prev">Back</button>' +
-      '<button class="round-btn big" data-act="pause" aria-label="Pause">' + I.pause + '</button>' +
+      '<button class="round-btn big" data-act="pause" aria-label="' + (waitForTap ? 'Start' : 'Pause') + '">' + (waitForTap ? I.play : I.pause) + '</button>' +
       '<button class="txt-btn" data-act="skip">Skip</button></div></div>';
     wireCommon(s);
-    on(el, '[data-act="pause"]', 'click', function () { if (timer) { timer.toggle(); updatePause(); } });
+    on(el, '[data-act="pause"]', 'click', function () {
+      if (!timer && waitForTap) { Sound.unlock(); run(); return; }      // first tap starts it
+      if (timer) { timer.toggle(); updatePause(); }
+    });
     function run() {
       var ph = seq[k];
       $('[data-lab]', el).textContent = ph.lab || (ph.kind === 'work' ? 'Go' : '');
@@ -479,7 +502,8 @@ function startPlayer(src, rd, st, resume, onExit) {
       });
       updatePause();
     }
-    run();
+    if (waitForTap) Sound.say((i > 0 ? 'Next: ' : '') + it.name);
+    else run();
   }
 
   function showReps(s) {

@@ -488,6 +488,15 @@ function suggestion(id, name, p) {
   return { w: prev.w, r: goal, hint: 'Last time ' + (prev.w ? prev.w + ' lb × ' : '') + prev.r + ' — go for ' + goal };
 }
 
+/* ---------- timers (Me → Timers), per person ----------
+   holds: 'auto' (short get-ready, then go) | 'tap' (wait for Start)
+   rest:  'auto' (counts down, then the next set) | 'tap' (counts up, tap Next set) | 'off' (no rest) */
+function timerPrefs(id) {
+  var t = cfgGet(id).timers || {};
+  return { holds: t.holds === 'tap' ? 'tap' : 'auto', rest: t.rest === 'tap' || t.rest === 'off' ? t.rest : 'auto' };
+}
+function setTimerPref(id, k, v) { var c = cfgGet(id); c.timers = c.timers || {}; c.timers[k] = v; cfgSet(id, c); }
+
 /* ---------- progress (resume an interrupted workout) ---------- */
 function progGet(id) { var p = store.get('trainops:prog:' + id, null); return p && p.date === todayISO() ? p : null; }
 function progSet(id, p) { p.date = todayISO(); store.set('trainops:prog:' + id, p); }
