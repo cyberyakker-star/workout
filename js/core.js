@@ -489,11 +489,13 @@ function suggestion(id, name, p) {
 }
 
 /* ---------- timers (Me → Timers), per person ----------
+   mode:  'on' (holds and rests follow the two choices below) | 'optional' (nothing runs on its own; ⏱ starts one)
    holds: 'auto' (short get-ready, then go) | 'tap' (wait for Start)
    rest:  'auto' (counts down, then the next set) | 'tap' (counts up, tap Next set) | 'off' (no rest) */
 function timerPrefs(id) {
   var t = cfgGet(id).timers || {};
-  return { holds: t.holds === 'tap' ? 'tap' : 'auto', rest: t.rest === 'tap' || t.rest === 'off' ? t.rest : 'auto' };
+  return { mode: t.mode === 'optional' ? 'optional' : 'on', holds: t.holds === 'tap' ? 'tap' : 'auto',
+    rest: t.rest === 'tap' || t.rest === 'off' ? t.rest : 'auto' };
 }
 function setTimerPref(id, k, v) { var c = cfgGet(id); c.timers = c.timers || {}; c.timers[k] = v; cfgSet(id, c); }
 

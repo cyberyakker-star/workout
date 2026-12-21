@@ -554,12 +554,14 @@ function openSetup() {
 
 /* ---------- timers ---------- */
 var TIMER_CHOICES = {
+  mode: [['on', 'Automatic', 'Holds and rests run using the choices below'], ['optional', 'Optional', 'Nothing runs on its own — tap ⏱ on an exercise when you want a timer']],
   holds: [['auto', 'Start on their own', 'A short get-ready countdown, then go'], ['tap', 'Wait for my tap', 'Tap Start when you’re in position']],
   rest: [['auto', 'Start on its own', 'Counts down, then the next set comes up'], ['tap', 'Wait for my tap', 'Counts up — tap Next set when you’re ready'],
     ['off', 'No rest timer', 'Go straight to the next set']]
 };
 function timerSummary(id) {
   var t = timerPrefs(id);
+  if (t.mode === 'optional') return 'Optional — tap ⏱ on an exercise when you want one';
   return (t.holds === 'tap' ? 'Holds wait for your tap' : 'Holds start on their own') + ' · ' +
     (t.rest === 'tap' ? 'rests wait for your tap' : t.rest === 'off' ? 'no rest timer' : 'rests start on their own');
 }
@@ -573,7 +575,7 @@ function openTimers(id) {
   }
   function render() {
     var el = Sheet.open('<h2>Timers</h2><p class="muted" style="font-size:15px;margin:4px 0 0">How timers behave during your workouts.</p>' +
-      group('holds', 'Holds & stretches') + group('rest', 'Rest between sets') +
+      group('mode', 'Timers') + (timerPrefs(id).mode === 'optional' ? '' : group('holds', 'Holds & stretches') + group('rest', 'Rest between sets')) +
       '<button class="btn soft sm" style="margin-top:18px" data-a="close">Done</button>');
     on(el, '[data-k]', 'click', function (e, b) { setTimerPref(id, b.dataset.k, b.dataset.v); render(); renderTab(); });
     on(el, '[data-a="close"]', 'click', function () { Sheet.close(); });

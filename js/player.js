@@ -317,6 +317,19 @@ function buildSteps(rd, short) {
   return { steps: out, moves: moves };
 }
 
+// a rest timer you start yourself (⏱ when timers are Optional)
+function openRestTimer(secs) {
+  var t = null;
+  var sh = Sheet.open('<h2 style="text-align:center">Rest</h2><div class="rt-big" data-rt>' + fmtSecs(secs) + '</div>' +
+    '<div class="rt-ctrl"><button class="round-btn" data-a="add" aria-label="Add 15 seconds"><span style="font-weight:800;font-size:15px">+15s</span></button>' +
+    '<button class="btn" data-a="stop">Done resting</button></div>', { onClose: function () { if (t) t.stop(); } });
+  t = Countdown(secs, function (left) {
+    var e = $('[data-rt]', sh); if (e) e.textContent = fmtSecs(left);
+    if (left > 0 && left <= 3) Sound.tick();
+  }, function () { Sound.go(); Sheet.close(); });
+  on(sh, '[data-a="add"]', 'click', function () { t.add(15); });
+  on(sh, '[data-a="stop"]', 'click', function () { Sheet.close(); });
+}
 function startPlayer(src, rd, st, resume, onExit) {
   var id = App.id, built = buildSteps(rd, st.short), steps = built.steps, N = built.moves.length;
   if (!steps.length) { toast('Nothing to do here — add a move first'); return; }
@@ -324,7 +337,8 @@ function startPlayer(src, rd, st, resume, onExit) {
   var skipped = {}; ((resume && resume.skipped) || []).forEach(function (k) { skipped[k] = 1; });
   function isSkipped(s) { return !!(s && s.it && skipped[s.it.id]); }
   // from j on, the first step to actually show: no skipped moves, no rest that only leads to skipped moves
-  var noRest = timerPrefs(id).rest === 'off';
+  var tpref = timerPrefs(id), optionalTimers = tpref.mode === 'optional', noRest = optionalTimers || tpref.rest === 'off';
+  var startHold = null;      // set by a hold screen in Optional mode, so ⏱ can start its timer
   function live(j) {
     while (j < steps.length) {
       if (steps[j].rest && noRest) { j++; continue; }
@@ -353,9 +367,11 @@ function startPlayer(src, rd, st, resume, onExit) {
   function header(s) {
     var sub = s.rest ? 'Rest' : s.g.kind === 'pair' ? s.g.title.split(' · ')[0] + ' · Round ' + s.round + ' of ' + s.rounds : s.g.title;
     var mi = s.rest ? nextMove(i).mi : s.mi;
-    return '<div class="lhead"><button class="icon-btn" data-act="exit" aria-label="Close">' + I.x + '</button>' +
+    return '<div class="lhead"><div class="lh-side"><button class="icon-btn" data-act="exit" aria-label="Close">' + I.x + '</button>' +
+'</div>' +
       '<div class="mid"><b>' + (Math.min(mi, N - 1) + 1) + ' of ' + N + '</b><span class="cap">' + esc(sub) + '</span></div>' +
-      '<button class="icon-btn" data-act="menu" aria-label="More options">' + I.more + '</button></div>';
+      '<div class="lh-side">' + (optionalTimers ? '<button class="icon-btn" data-act="tmr" aria-label="Start a timer">' + I.timer + '</button>' : '') +
+      '<button class="icon-btn" data-act="menu" aria-label="More options">' + I.more + '</button></div></div>';
   }
   function nextMove(from) { for (var j = from + 1; j < steps.length; j++) if (!steps[j].rest && !isSkipped(steps[j])) return steps[j]; return null; }
   function ring(frac, cls, figName, figPose) {
@@ -370,6 +386,10 @@ function startPlayer(src, rd, st, resume, onExit) {
   function wireCommon(s) {
     on(el, '[data-act="exit"]', 'click', function () { save(); Layers.pop(); toast('Saved — pick up where you left off'); });
     on(el, '[data-act="menu"]', 'click', function () { menu(s); });
+    on(el, '[data-act="tmr"]', 'click', function () {
+      if (startHold) startHold();                                   // a hold: time it right here
+      else openRestTimer(restFor(s.g || {}, st.short) || 60);        // anything else: a rest timer
+    });
     on(el, '[data-act="info"]', 'click', function () {
       var t = timer, wasRunning = t && !t.paused(); if (wasRunning) { t.pause(); updatePause(); }
       var sh = Sheet.open('<div style="display:flex;gap:14px;align-items:center">' + figHTML(s.it.name, 64, id) + '<h2>' + esc(s.it.name) + '</h2></div>' +
@@ -401,7 +421,8 @@ function startPlayer(src, rd, st, resume, onExit) {
   }
   function updatePause() {
     var b = $('[data-act="pause"]', el); if (!b || !timer) return;
-    var p = timer.paused(); b.innerHTML = p ? I.play : I.pause; b.setAttribute('aria-label', p ? 'Resume' : 'Pause');
+    var p = timer.paused(); b.innerHTML = b.classList.contains('pill-btn') ? (p ? I.play + 'Resume' : I.pause + 'Pause') : (p ? I.play : I.pause);
+    b.setAttribute('aria-label', p ? 'Resume' : 'Pause');
   }
   function menu(s) {
     var inCool = s.g && s.g.kind === 'cool';
@@ -427,6 +448,7 @@ function startPlayer(src, rd, st, resume, onExit) {
 
   function show() {
     var s = steps[i];
+    startHold = null;
     el.scrollTop = 0;
     if (s.rest) return showRest(s);
     if (s.p.kind === 'timed') return showTimed(s);
@@ -469,15 +491,20 @@ function startPlayer(src, rd, st, resume, onExit) {
 
   function showTimed(s) {
     var it = s.it, phases = s.p.phases, isFlow = s.g.kind === 'flow' || s.g.kind === 'cool';
-    var waitForTap = timerPrefs(id).holds === 'tap';
+    var waitForTap = optionalTimers || timerPrefs(id).holds === 'tap';
     var ready = firstTimed ? 10 : 5; firstTimed = false;
     var seq = (waitForTap ? [] : [{ kind: 'ready', lab: 'Get ready', secs: ready }]).concat(phases), k = 0;
     el.innerHTML = '<div class="pl">' + header(s) + ring(1, '', it.name) + nameRow(it) +
       '<div class="pl-lab" data-lab>' + (waitForTap ? 'Tap start when you’re in position' : 'Get ready') + '</div>' +
       '<div class="pl-big" data-t>' + fmtSecs(waitForTap ? seq[0].secs : ready) + '</div>' +
-      '<div class="pl-ctrl"><button class="txt-btn" data-act="prev">Back</button>' +
-      '<button class="round-btn big" data-act="pause" aria-label="' + (waitForTap ? 'Start' : 'Pause') + '">' + (waitForTap ? I.play : I.pause) + '</button>' +
-      '<button class="txt-btn" data-act="skip">Skip</button></div></div>';
+      (optionalTimers
+        ? '<button class="pill-btn" data-act="pause" aria-label="Start timer">' + I.timer + 'Start timer</button>' +
+          '<div class="pl-ctrl"><button class="txt-btn" data-act="prev">Back</button>' +
+          '<button class="btn" data-act="hold-done">' + I.check + 'Done</button>' +
+          '<button class="txt-btn" data-act="skip">Skip</button></div></div>'
+        : '<div class="pl-ctrl"><button class="txt-btn" data-act="prev">Back</button>' +
+          '<button class="round-btn big" data-act="pause" aria-label="' + (waitForTap ? 'Start' : 'Pause') + '">' + (waitForTap ? I.play : I.pause) + '</button>' +
+          '<button class="txt-btn" data-act="skip">Skip</button></div></div>');
     wireCommon(s);
     on(el, '[data-act="pause"]', 'click', function () {
       if (!timer && waitForTap) { Sound.unlock(); run(); return; }      // first tap starts it
@@ -501,6 +528,11 @@ function startPlayer(src, rd, st, resume, onExit) {
         setTimeout(function () { if (!closed && steps[i] === s) go(i + 1); }, 900);
       });
       updatePause();
+    }
+    if (optionalTimers) {
+      $('[data-lab]', el).textContent = 'Hold for ' + fmtSecs(seq[0].secs) + (phases.length > 1 && /side/i.test(phases[0].lab) ? ' each side' : '');
+      startHold = function () { if (!timer) { Sound.unlock(); run(); } };
+      on(el, '[data-act="hold-done"]', 'click', function () { go(i + 1); });
     }
     if (waitForTap) Sound.say((i > 0 ? 'Next: ' : '') + it.name);
     else run();
