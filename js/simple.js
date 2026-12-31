@@ -67,18 +67,18 @@ function builtSimpleSessions(who) {
       { name: "World's Greatest Stretch", scheme: "30s / side" } ] };
   }
   var PAIR = "alternate the two · rest 40s";
-  // groups: 0 warm-up · 1 skill practice (your pinned skills) · 2–4 pairs · 5 core · 6 finisher
+  // groups: 0 warm-up · 1 skill practice (your pinned skills) · 2–4 pairs · 5 core & hips · 6 finisher
   var quick = [[0, 0, 1], [0, 3, 1], [2, 0, 2], [2, 1, 2], [3, 0, 2], [3, 1, 2]];   // short: 2 warm-ups + the first two pairs at 2 sets
-  function day(key, title, focus, pairs) {
-    return { key: key, label: title, type: "strength", title: title, focus: focus, dur: "40 min", quick: quick,
+  function day(key, title, focus, pairs, hip) {
+    return { key: key, label: title, type: "strength", title: title, focus: focus, dur: "45 min", quick: quick,
       groups: [warm(), { label: "Skill practice", skills: true, items: [] }].concat(pairs.map(function (pr, i) {
         return { label: "Pair " + (i + 1) + " · " + PAIR, items: pr };
-      })).concat([{ label: "Core", items: [P("core", 2)] }, { label: "Pair · finisher", block: true, items: FINISHER_BLOCKS[0].items }]) };
+      })).concat([{ label: "Core & hips · " + PAIR, items: [P("core", 2), P(hip, 2)] }, { label: "Pair · finisher", block: true, items: FINISHER_BLOCKS[0].items }]) };
   }
   // 2-5-15: about 5 hard sets each for push, pull and legs, about 15 in all
   return [
-    day("fa", "Full Body A", "Pull-ups, dips, squats", [[P("pull", 3), P("dip", 3)], [P("squat", 3), P("hinge", 2)], [P("push", 2), P("row", 2)]]),
-    day("fb", "Full Body B", "Rows, handstand push-ups, hinges", [[P("row", 3), P("overhead", 3)], [P("hinge", 3), P("squat", 2)], [P("pull", 2), P("push", 2)]])
+    day("fa", "Full Body A", "Pull-ups, dips, squats", [[P("pull", 3), P("dip", 3)], [P("squat", 3), P("hinge", 2)], [P("push", 2), P("row", 2)]], "hips"),
+    day("fb", "Full Body B", "Rows, handstand push-ups, hinges", [[P("row", 3), P("overhead", 3)], [P("hinge", 3), P("squat", 2)], [P("pull", 2), P("push", 2)]], "hipflex")
   ];
 }
 

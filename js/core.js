@@ -50,7 +50,7 @@ function logGet(id) { return store.get('trainops:log:' + id, {}) || {}; }
 function logSet(id, v) { store.set('trainops:log:' + id, v); }
 function setsGet(id) { return store.get('trainops:sets:' + id, {}) || {}; }
 function setsSave(id, v) { store.set('trainops:sets:' + id, v); }
-function editsGet(id) { return store.get('trainops:edits:' + id, {}) || {}; }     // { name: {sets, reps, secs, w} }
+function editsGet(id) { return store.get('trainops:edits:' + id, {}) || {}; }     // { name: {sets, reps, tsets, secs, w} }
 function editsSave(id, v) { store.set('trainops:edits:' + id, v); }
 function modsGet(id) { return store.get('trainops:mods:' + id, {}) || {}; }       // { "day|loc|gi_xi": {swap} | {rm:1} }
 function modsSave(id, v) { store.set('trainops:mods:' + id, v); }
@@ -267,14 +267,22 @@ function oneSet(scheme, sets) {
   var rest = scheme.replace(/^\s*\d+\s*×\s*/, '');
   return sets > 1 ? sets + ' × ' + rest : (/^\d+\s*(s\b|min|steps)/.test(rest) ? rest : '× ' + rest);
 }
+// a move can be timed in one place (a stretch) and counted in another (the plan), so its sets are kept
+// apart: sets go with reps, tsets with seconds. Older edits kept both under `sets`.
+function splitEdit(e) {
+  if (!e || e.sets == null || e.secs == null || e.reps != null || e.tsets != null) return e;
+  var o = {}; for (var k in e) if (k !== 'sets') o[k] = e[k];
+  o.tsets = e.sets; return o;
+}
 // scheme with the person's own sets/reps/seconds applied
 function schemeWithEdits(id, name, scheme) {
-  var e = editsGet(id)[name]; if (!e) return scheme;
+  var e = splitEdit(editsGet(id)[name]); if (!e) return scheme;
   var p = parseScheme(scheme);
   var hold = /hold/i.test(scheme) ? ' hold' : '';
-  if (p.kind === 'timed' && (e.secs || e.sets)) {
+  if (p.kind === 'timed') {
+    if (!e.secs && !e.tsets) return scheme;
     var w = p.phases.filter(function (x) { return x.kind === 'work'; })[0];
-    var tsets = e.sets || +((String(scheme).match(/^\s*(\d+)\s*[×x]/) || [])[1] || 1);
+    var tsets = e.tsets || +((String(scheme).match(/^\s*(\d+)\s*[×x]/) || [])[1] || 1);
     return (tsets > 1 ? tsets + ' × ' : '') + (e.secs || (w ? w.secs : 30)) + 's' + hold + (p.side ? ' / side' : '');
   }
   if ((p.kind === 'reps' || p.kind === 'max') && (e.sets || e.reps != null)) {
@@ -283,6 +291,15 @@ function schemeWithEdits(id, name, scheme) {
   }
   if (p.kind === 'count' && e.sets) return e.sets + ' × ' + String(scheme).replace(/^\s*\d+\s*[×x]\s*/, '').replace(/^\s*[×x]\s*/, '');
   return scheme;
+}
+
+// what to aim for when a path move is swapped: that step's own goal, else reps or a hold to suit the new move
+var HOLD_RE = /plank$|\bhold$|wall sit|dead hang|carry$|l-sit$|v-sit$|handstand$/i;
+function swapScheme(raw, scheme, name) {
+  var i = stepIndexOf(raw.path, name); if (i !== -1) return stepScheme(PATHS[raw.path].steps[i], raw.sets);
+  var p = parseScheme(scheme), timed = p.kind === 'timed', hold = HOLD_RE.test(name);
+  if (timed === hold) return scheme;
+  return (raw.sets || 3) + ' × ' + (hold ? '30s' : '10–15') + (p.side || /side plank|copenhagen|suitcase/i.test(name) ? ' / side' : '');
 }
 
 /* The day you'll actually do: location swaps, your swaps/removals, your sets & reps,
@@ -301,7 +318,8 @@ function resolveDay(id, d, opt) {
       var it = itemAt(raw, loc, locs), iid = gi + '_' + xi, m = mods[d.key + '|' + (loc || 'home') + '|' + iid] || {};
       if (m.rm) return;
       var o = { id: iid, gi: gi, xi: xi, base: it.name, name: it.name, scheme: it.scheme, note: it.note || '', cues: it.cues || null, path: raw0.path || null };
-      if (m.swap && m.swap !== it.name) { o.name = m.swap; o.note = ''; o.cues = null; o.swapped = true; }
+      if (m.swap && m.swap !== it.name) { o.name = m.swap; o.note = ''; o.cues = null; o.swapped = true;
+        if (raw0.path && typeof PATHS !== 'undefined') { o.scheme = swapScheme(raw0, o.scheme, o.name); o.note = STEP_NOTES[o.name] || ''; } }
       o.scheme = schemeWithEdits(id, o.name, o.scheme);
       items.push(o);
     });

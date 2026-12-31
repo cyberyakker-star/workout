@@ -10,6 +10,7 @@ var MUSCLES_BY_PAT = {
 };
 // more specific than the movement pattern, checked in order
 var MUSCLE_RULES = [
+  [/lying band march/i, 'Hip flexors · Core'], [/lateral lunge|cossack/i, 'Inner thighs · Glutes · Quads'], [/band march|standing knee hold|weighted knee raise/i, 'Hip flexors · Core · Balance'],
   [/muscle-up/i, 'Lats · Chest · Triceps'], [/front lever/i, 'Lats · Core'], [/l-sit|v-sit|hollow|dragon flag|leg raise|knee raise|toes-to-bar|pike leg lift/i, 'Core · Hip flexors'],
   [/handstand|wall walk|box pike/i, 'Shoulders · Core'], [/pike push-up/i, 'Shoulders · Triceps'],
   [/diamond|close-grip/i, 'Triceps · Chest'], [/\bdips?\b|dip support/i, 'Chest · Triceps · Shoulders'],
@@ -21,6 +22,7 @@ var MUSCLE_RULES = [
   [/pogo|skip|hop|jump|broad/i, 'Calves · Legs · Power']
 ];
 var STRETCH_RULES = [
+  [/cossack/i, 'Inner thighs · Glutes · Quads'],
   [/hip flexor|couch|world/i, 'Hip flexors · Quads'], [/hamstring|fold|elephant|pancake|jefferson|straddle|downward/i, 'Hamstrings · Back of legs'],
   [/pigeon|figure-4|90\/90|happy baby|butterfly|deep squat|cossack|horse/i, 'Hips · Glutes'], [/quad/i, 'Quads'], [/calf/i, 'Calves'],
   [/pec|doorway/i, 'Chest · Shoulders'], [/neck|chin/i, 'Neck'], [/wrist/i, 'Wrists · Forearms'], [/wall angel|arm circle/i, 'Shoulders · Upper back'],
@@ -75,7 +77,10 @@ var AVOID = {
   "KB Halo": "arching your back", "Pogo Hops": "landing on your heels", "Broad Jump": "landing with your knees caving in",
   "Plank": "hips sagging or piking up", "Side Plank": "hips dropping toward the floor", "Bird Dog": "hips tipping as the leg lifts",
   "Mountain Climber": "hips bouncing up and down", "Bear Crawl": "hips rising too high", "Couch Stretch": "arching your lower back",
-  "Pigeon Stretch": "letting your weight fall onto one hip", "Cossack Squat": "the bent knee caving in", "Jefferson Curl": "going heavy before it feels easy",
+  "Pigeon Stretch": "letting your weight fall onto one hip", "Cossack Squat": "the bent knee caving in", "Weighted Cossack Squat": "the bent knee caving in",
+  "Lateral Lunge": "the bent knee caving in", "Short Copenhagen Plank": "hips sagging or your butt poking back", "Full Copenhagen Plank": "hips sagging or your butt poking back",
+  "Lying Band March": "your lower back lifting off the floor", "Standing Band March": "leaning back to get the knee up",
+  "Standing Knee Hold": "leaning back or rounding your lower back", "Weighted Knee Raise": "swinging the weight or leaning back", "Jefferson Curl": "going heavy before it feels easy",
   "Weighted Jefferson Curl": "going heavy before it feels easy"
 };
 var AVOID_BY_PAT = {
@@ -95,11 +100,11 @@ function avoidFor(name) {
 
 /* ---------- the view ---------- */
 function howToHTML(id, name, item) {
-  var cues = cuesFor(item || { name: name }) || [], v = videoFor(name), eq = typeof eqOf === 'function' ? eqOf(name) : 'bw';
+  var cues = cuesFor(item || { name: name }) || [], v = videoFor(name);
   var o = '<div class="ht-demo">' + (v ? videoHTML(v) : '<div class="ht-fig">' + figHTML(name, 150, id) +
     '<a class="link" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(name + ' how to') + '">Find a video</a></div>') + '</div>';
   o += '<div class="ht-facts"><span class="fact"><b>Works</b>' + esc(musclesOf(name)) + '</span>' +
-    '<span class="fact"><b>Needs</b>' + esc(EQ_NAMES && EQ_NAMES[eq] ? EQ_NAMES[eq] : 'No equipment') + '</span></div>';
+    '<span class="fact"><b>Needs</b>' + esc(typeof eqLabel === 'function' ? eqLabel(name) : 'No equipment') + '</span></div>';
   if (cues.length) o += '<ol class="ht-steps">' + cues.map(function (c, i) { return '<li><i>' + (i + 1) + '</i><span>' + esc(c) + '</span></li>'; }).join('') + '</ol>';
   o += '<p class="ht-avoid"><span class="x" aria-hidden="true">✕</span><span><b>Avoid:</b> ' + esc(avoidFor(name)) + '</span></p>';
   return o;
