@@ -466,6 +466,7 @@ function allowedPool(cfg){
   var tiers=EQ_TIERS[cfg.equip]||EQ_TIERS.full;
   var excl={}; (cfg.limits||[]).forEach(function(l){ (LIMIT_FLAGS[l]||[]).forEach(function(f){ excl[f]=1; }); });
   return EX_DB.filter(function(x){
+    if(x.noPlan) return false;
     if(tiers.indexOf(x.eq)===-1) return false;
     for(var i=0;i<x.flags.length;i++){ if(excl[x.flags[i]]) return false; }
     return true;

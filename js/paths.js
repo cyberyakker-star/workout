@@ -30,6 +30,12 @@ var PATHS = {
   hinge: { title: "Hinge & glutes", steps: [
     { name: "Glute Bridge", reps: "12–20" }, { name: "Single-Leg Glute Bridge", reps: "8–12", side: 1 }, { name: "Single-Leg Hip Thrust", reps: "8–12", side: 1 },
     { name: "Single-Leg Romanian Deadlift", reps: "8–12", side: 1 }, { name: "Nordic Negative", reps: "3–5" }, { name: "Nordic Curl", reps: "3–6" }] },
+  hips: { title: "Side hips", steps: [
+    { name: "Lateral Lunge", reps: "8–12", side: 1 }, { name: "Cossack Squat", reps: "6–10", side: 1 }, { name: "Short Copenhagen Plank", hold: 20, side: 1 },
+    { name: "Weighted Cossack Squat", reps: "6–10", side: 1 }, { name: "Full Copenhagen Plank", hold: 15, side: 1 }] },
+  hipflex: { title: "Hip lift", steps: [
+    { name: "Lying Band March", reps: "10–15", side: 1 }, { name: "Standing Band March", reps: "10–15", side: 1 },
+    { name: "Standing Knee Hold", hold: 30, side: 1 }, { name: "Weighted Knee Raise", reps: "8–12", side: 1 }] },
   overhead: { title: "Handstand push-up", steps: [
     { name: "Incline Pike Push-up", reps: "6–12" }, { name: "Pike Push-up", reps: "6–12" }, { name: "Feet-Elevated Pike Push-up", reps: "6–10" },
     { name: "Wall Handstand Push-up Negative", reps: "2–4" }, { name: "Wall Handstand Push-up", reps: "2–5" }] },
@@ -48,20 +54,29 @@ var PATHS = {
     { name: "Jumping Muscle-up", reps: "3–5" }, { name: "Negative Muscle-up", reps: "2–4" }, { name: "Band-Assisted Muscle-up", reps: "2–4" },
     { name: "Muscle-up", reps: "1–3" }] }
 };
-var PATH_ORDER = ['push', 'pull', 'dip', 'row', 'squat', 'hinge', 'overhead', 'core'], SKILL_ORDER = ['handstand', 'lsit', 'muscleup'];
+var PATH_ORDER = ['push', 'pull', 'dip', 'row', 'squat', 'hinge', 'hips', 'hipflex', 'overhead', 'core'], SKILL_ORDER = ['handstand', 'lsit', 'muscleup'];
 // where each person starts (anyone else starts at the first step)
 var PATH_START = {
   anthony: { push: "Push-up", pull: "Pull-up", dip: "Dip", row: "Inverted Row", squat: "Bulgarian Split Squat", hinge: "Single-Leg Romanian Deadlift",
+    hips: "Cossack Squat", hipflex: "Standing Band March",
     overhead: "Pike Push-up", core: "Hanging Knee Raise", handstand: "Box Pike Hold", lsit: "Dip Support Hold", muscleup: "Chest-to-Bar Pull-up" },
   her: { push: "Incline Push-up", pull: "Band-Assisted Pull-up", dip: "Bench Dip", row: "Band Row", squat: "Split Squat", hinge: "Single-Leg Glute Bridge",
+    hips: "Lateral Lunge", hipflex: "Lying Band March",
     overhead: "Incline Pike Push-up", core: "Dead Bug", handstand: "Box Pike Hold", lsit: "Dip Support Hold", muscleup: "Chest-to-Bar Pull-up" }
 };
 var STEP_NOTES = { "Inverted Row": "Under your dip bars or a low bar", "Bent-Knee Inverted Row": "Under your dip bars, knees bent",
   "Feet-Elevated Inverted Row": "Under the dip bars, feet on a bench", "Band Row": "Band around a post or door anchor",
-  "Bench Dip": "Hands on a bench or sturdy chair", "Band-Assisted Pull-up": "Band looped on the bar", "Assisted Squat": "Hold a doorframe or counter" };
+  "Bench Dip": "Hands on a bench or sturdy chair", "Band-Assisted Pull-up": "Band looped on the bar", "Assisted Squat": "Hold a doorframe or counter",
+  "Short Copenhagen Plank": "Top knee on a bench", "Full Copenhagen Plank": "Top foot on a bench", "Lying Band March": "Small loop band around your feet",
+  "Standing Band March": "Small loop band around your feet", "Weighted Knee Raise": "Foot through a kettlebell handle" };
 
 /* ---------- the new moves: catalog, drawings, cues ---------- */
+// noPlan: only used on a path, never picked by the "Add a person" plan generator (which would also reshuffle plans already made)
 EX_DB.push(
+  { name: "Short Copenhagen Plank", pat: "hip", eq: "bw", flags: [], noPlan: 1 }, { name: "Full Copenhagen Plank", pat: "hip", eq: "bw", flags: [], noPlan: 1 },
+  { name: "Weighted Cossack Squat", pat: "hip", eq: "kb", flags: [], noPlan: 1 }, { name: "Lying Band March", pat: "hip", eq: "band", flags: [], noPlan: 1 },
+  { name: "Standing Band March", pat: "hip", eq: "band", flags: [], noPlan: 1 }, { name: "Standing Knee Hold", pat: "hip", eq: "bw", flags: [], noPlan: 1 },
+  { name: "Weighted Knee Raise", pat: "hip", eq: "kb", flags: [], noPlan: 1 },
   { name: "Wall Push-up", pat: "pushH", eq: "bw", flags: [] }, { name: "Archer Push-up", pat: "pushH", eq: "bw", flags: [] },
   { name: "Pseudo Planche Push-up", pat: "pushH", eq: "bw", flags: [] }, { name: "Assisted One-Arm Push-up", pat: "pushH", eq: "bw", flags: [] },
   { name: "One-Arm Push-up", pat: "pushH", eq: "bw", flags: [] },
@@ -90,6 +105,8 @@ EX_DB.push(
   { name: "Band-Assisted Muscle-up", pat: "pullV", eq: "bar", flags: [] }, { name: "Muscle-up", pat: "pullV", eq: "bar", flags: [] }
 );
 Object.assign(POSE_OF, {
+  "Short Copenhagen Plank": "copenhagen", "Full Copenhagen Plank": "copenhagenFull", "Weighted Cossack Squat": "weightedCossack",
+  "Lying Band March": "lyingMarch", "Standing Band March": "standingMarch", "Standing Knee Hold": "kneeHold", "Weighted Knee Raise": "weightedKneeRaise",
   "Wall Push-up": "wallPushUp", "Incline Push-up": "inclinePushUp", "Archer Push-up": "archerPushUp", "Pseudo Planche Push-up": "pseudoPlanche",
   "Assisted One-Arm Push-up": "oneArmPushUp", "One-Arm Push-up": "oneArmPushUp",
   "Chest-to-Bar Pull-up": "pullUp", "L-Sit Pull-up": "lsitPullUp", "Archer Pull-up": "pullUp", "One-Arm Negative": "pullUp", "Explosive Pull-up": "pullUp",
@@ -105,6 +122,13 @@ Object.assign(POSE_OF, {
   "Jumping Muscle-up": "muscleUp", "Negative Muscle-up": "muscleUp", "Band-Assisted Muscle-up": "muscleUp", "Muscle-up": "muscleUp"
 });
 var PATH_CUES = {
+  "short copenhagen plank": ["Side plank on your forearm, top knee on a bench", "Lift your hips into a straight line, bottom leg off the floor", "Press the top knee down into the bench"],
+  "full copenhagen plank": ["Side plank on your forearm, top foot on a bench", "Both legs straight, hips lifted", "Press the top foot down into the bench"],
+  "weighted cossack squat": ["Hold a kettlebell at your chest, feet very wide", "Sit into one leg, the other straight with toes up", "Push back up and switch sides"],
+  "lying band march": ["Lie on your back, small loop band around your feet", "Pull one knee toward your chest, the other leg straight", "Return slowly — low back stays down"],
+  "standing band march": ["Stand tall, small loop band around your feet", "Drive one knee up past your hip, toes up", "Lower slowly — hold a wall if you need to"],
+  "standing knee hold": ["Stand on one leg, tall and steady", "Lift the other knee as high as you can, hands off it", "Hold it there. Too easy? Keep the band on your feet"],
+  "weighted knee raise": ["Hold a wall, hook one foot through a kettlebell handle", "Toes up, lift the knee to hip height", "Lower slowly, stay tall"],
   "wall push-up": ["Hands on a wall at shoulder height, feet back", "Body straight, chest to the wall", "Push away until your arms are straight"],
   "incline push-up": ["Hands on a bench, counter or sturdy chair", "Body in one straight line", "Chest to the edge, press back up"],
   "archer push-up": ["Hands very wide", "Lower toward one hand, the other arm goes straight", "Push back up and switch sides"],
@@ -161,7 +185,15 @@ Object.assign(VIDEO_LIB, {
   "diamond push-up": ["ocrasqz9bMA"],
   "feet-elevated push-up": ["4aUUcfwyfE0"],
   "bulgarian split squat": ["VPhhE6bBzZE"],
-  "single-leg hip thrust": ["jIO6wGeBLHE"]
+  "single-leg hip thrust": ["jIO6wGeBLHE"],
+  "cossack squat": ["j-595dZdDkA"],
+  "weighted cossack squat": ["rSaWYv37zzE"],
+  "short copenhagen plank": ["tP6EDVk1f0E"],
+  "full copenhagen plank": ["aGuAemGeyvA"],
+  "lying band march": ["oJ-RjwjTywE"],
+  "standing band march": ["C7abjfzbpV4"],
+  "standing knee hold": ["PI4nnpMh5Hk"],
+  "weighted knee raise": ["VV-CDrY5GUs"]
 });
 
 /* ---------- where you are ---------- */

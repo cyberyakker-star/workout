@@ -3,6 +3,8 @@
    copy-to-your-AI / paste-back round trip (no AI inside the app). */
 var EQ_NAMES = { bw: 'No equipment', band: 'Band', db: 'Dumbbells', kb: 'Kettlebell', baby: 'With baby', bar: 'Pull-up bar', dip: 'Dip station', barbell: 'Barbell', gym: 'Gym machine' };
 var EQ_ORDER = ['bw', 'band', 'db', 'kb', 'baby', 'bar', 'dip', 'barbell', 'gym'];
+// some no-equipment moves still need something to put a foot, knee or your hands on
+function eqLabel(name) { return /copenhagen|bench dip|bulgarian split squat$|single-leg hip thrust/i.test(name) && eqOf(name) === 'bw' ? 'Bench' : EQ_NAMES[eqOf(name)]; }
 var CATS = [['legs', 'Legs', ['squat', 'lunge', 'calf']], ['glutes', 'Glutes & hips', ['hinge', 'hip']], ['push', 'Push', ['pushH', 'pushV']],
   ['pull', 'Pull', ['pullH', 'pullV']], ['arms', 'Arms', ['arms']], ['core', 'Core', ['core']], ['power', 'Cardio & power', ['cond']],
   ['warm', 'Warm-up', ['warm']], ['other', 'Other', []], ['stretch', 'Stretch', []]];
@@ -59,7 +61,13 @@ function famOf(name) {
   for (var i = 0; i < FAMILIES.length; i++) if (FAMILIES[i][0].test(name)) return FAMILIES[i][1];
   return patOf(name);
 }
-function swapOptions(name) {
+// hip path moves swap for moves that train the same part of the hip
+var PATH_SWAPS = {
+  hips: ['Lateral Lunge', 'Cossack Squat', 'Short Copenhagen Plank', 'Banded Lateral Walk', 'Weighted Cossack Squat', 'Standing Hip Abduction', 'Clamshell', 'Full Copenhagen Plank'],
+  hipflex: ['Standing Knee Hold', 'Standing Band March', 'Weighted Knee Raise', 'Lying Band March', 'Suitcase March']
+};
+function swapOptions(name, path) {
+  if (PATH_SWAPS[path]) return PATH_SWAPS[path].filter(function (n) { return n !== name; });
   var careful = !!(ATHLETES[App.id] && ATHLETES[App.id].check);
   var isStretch = !!STRETCHES[name], pat = isStretch ? null : famOf(name), extra = FAMILY_EXTRA[pat] || [];
   var me = exMap()[name], meImpact = !!(me && me.flags.indexOf('impact') !== -1);
@@ -113,7 +121,7 @@ function openCatalog(opts) {
       html += '<div class="sec" style="margin-top:20px"><h2 style="font-size:19px">' + c[1] + '</h2><span class="cap">' + ns.length + '</span></div><div class="card list">' +
         ns.map(function (n) {
           return '<button class="li" data-n="' + esc(n) + '">' + figHTML(n, 48, id) + '<span class="grow">' + esc(n) +
-            '<small>' + EQ_NAMES[eqOf(n)] + (n === opts.current ? ' · doing this now' : '') + '</small></span><span class="chev">' + I.chev + '</span></button>';
+            '<small>' + eqLabel(n) + (n === opts.current ? ' · doing this now' : '') + '</small></span><span class="chev">' + I.chev + '</span></button>';
         }).join('') + '</div>';
     });
     var box = $('#cat-list', el);

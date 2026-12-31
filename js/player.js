@@ -183,16 +183,16 @@ function openMoveSheet(ctx, item, mode) {
       wirePathView(b, item.path, function (k) {
         var st = PATHS[item.path].steps[k], prev = currentStep(id, item.path).name, sets = parseScheme(item.scheme).sets || 3;
         setStep(id, item.path, st.name);
-        item.name = item.base = st.name; item.scheme = schemeWithEdits(id, st.name, stepScheme(st, sets));
+        item.name = item.base = st.name; item.scheme = schemeWithEdits(id, st.name, itemBaseScheme(ctx, item) || stepScheme(st, sets));
         head(); body(); ctx.onChange();
         toast('Now on ' + st.name, 'Undo', function () { setStep(id, item.path, prev); ctx.onChange(); Sheet.close(); });
       });
       return;
     }
     if (tab === 'swap' && canSwap) {
-      var alts = swapOptions(item.name);
+      var alts = swapOptions(item.name, item.path);
       b.innerHTML = eqChipsHTML(alts) + '<div class="swaps">' + alts.map(function (n) {
-        return '<button data-swap="' + esc(n) + '" data-eq="' + eqOf(n) + '">' + figHTML(n, 72, id) + '<span>' + esc(n) + '</span><small>' + EQ_NAMES[eqOf(n)] + '</small></button>'; }).join('') +
+        return '<button data-swap="' + esc(n) + '" data-eq="' + eqOf(n) + '">' + figHTML(n, 72, id) + '<span>' + esc(n) + '</span><small>' + eqLabel(n) + '</small></button>'; }).join('') +
         '<button data-act="more" class="more-tile"><i>' + I.more + '</i><span>More</span><small>All exercises</small></button></div>';
       on(b, '[data-swap]', 'click', function (e, t) { Sheet.close(); doSwap(t.dataset.swap); });
       wireEqChips(b, function (q) {
@@ -213,10 +213,10 @@ function openMoveSheet(ctx, item, mode) {
   }
   // sets / reps / seconds — saved straight away, for this move everywhere
   function setsHTML() {
-    var p = parseScheme(item.scheme), ed = editsGet(id)[item.name] || {}, rows = '';
+    var p = parseScheme(item.scheme), ed = splitEdit(editsGet(id)[item.name]) || {}, rows = '';
     if (p.kind === 'timed') {
       var w0 = p.phases.filter(function (x) { return x.kind === 'work'; })[0];
-      var setsT = ed.sets || ((String(item.scheme).match(/^(\d+)\s*×/) || [])[1] | 0) || 1;
+      var setsT = ed.tsets || ((String(item.scheme).match(/^(\d+)\s*×/) || [])[1] | 0) || 1;
       rows += stepRow('Sets', setsT, 'sets'); rows += stepRow('Seconds', ed.secs || (w0 ? w0.secs : 30), 'secs');
     } else if (p.kind === 'reps' || p.kind === 'max') {
       rows += stepRow('Sets', ed.sets || p.sets || 1, 'sets');
@@ -242,13 +242,14 @@ function openMoveSheet(ctx, item, mode) {
       Sheet.close(); ctx.onChange(); toast('Back to the original');
     });
     on(b, '[data-step]', 'click', function (e, t) {
-      var f = t.dataset.step, d = +t.dataset.d, all = editsGet(id), cur = all[item.name] || {};
+      var f = t.dataset.step, d = +t.dataset.d, all = editsGet(id), cur = splitEdit(all[item.name]) || {};
       var span = $('[data-val="' + f + '"]', b), v = +span.textContent;
       var lim = { sets: [1, 8, 1], reps: [1, 60, 1], secs: [10, 300, 5] }[f];
       v = Math.max(lim[0], Math.min(lim[1], v + d * lim[2]));
       span.textContent = v;
-      cur[f] = v;
-      if (f !== 'sets' && cur.sets == null) cur.sets = +($('[data-val="sets"]', b) || { textContent: 1 }).textContent;
+      var sk = p.kind === 'timed' ? 'tsets' : 'sets';
+      cur[f === 'sets' ? sk : f] = v;
+      if (f !== 'sets' && cur[sk] == null) cur[sk] = +($('[data-val="sets"]', b) || { textContent: 1 }).textContent;
       if (f === 'sets' && p.kind === 'timed' && cur.secs == null) { var w1 = p.phases.filter(function (x) { return x.kind === 'work'; })[0]; cur.secs = w1 ? w1.secs : 30; }
       all[item.name] = cur; editsSave(id, all);
       item.scheme = schemeWithEdits(id, item.name, itemBaseScheme(ctx, item) || item.scheme);
@@ -272,7 +273,10 @@ function itemBaseScheme(ctx, item) {
     if (item.cool) { var cd = COOLDOWNS[ctx.id + ':' + ctx.rd.key] || COOLDOWNS['default:strength']; return cd[+item.id.split('_')[1]][1]; }
     var d = sessions(ctx.id).filter(function (x) { return x.key === ctx.rd.key; })[0];
     var raw = d.groups[item.gi].items[item.xi];
-    if (raw && raw.path && typeof pathItem === 'function') return pathItem(ctx.id, raw).scheme;
+    if (raw && raw.path && typeof pathItem === 'function') {
+      var ps = pathItem(ctx.id, raw).scheme;
+      return item.swapped ? swapScheme(raw, ps, item.name) : ps;
+    }
     return itemAt(raw, ctx.loc, locsOf(ctx.id)).scheme;
   } catch (e) { return null; }
 }
@@ -287,7 +291,12 @@ function buildSteps(rd, short) {
   var steps = [], moves = [];
   rd.groups.forEach(function (g) {
     if (g.kind === 'pair') {
-      var ps = g.items.map(function (it) { var p = parseScheme(it.scheme); var mi = moves.length; moves.push(it); return { it: it, p: p, mi: mi, n: p.kind === 'timed' ? 1 : (p.sets || 1) }; });
+      var ps = g.items.map(function (it) { 
+        var p = parseScheme(it.scheme), n = p.kind === 'timed' ? 1 : (p.sets || 1), mi = moves.length; moves.push(it);
+        var m = p.kind === 'timed' && String(it.scheme).match(/^(\d+)\s*×\s*(\d+\s*s(?:\s*\/\s*side)?)$/);
+        if (m && +m[1] > 1) { n = +m[1]; p = parseScheme(m[2]); }       // "2 × 20s" goes back and forth too, one set a round
+        return { it: it, p: p, mi: mi, n: n };
+      });
       var rounds = Math.max.apply(null, ps.map(function (x) { return x.n; }));
       for (var r = 1; r <= rounds; r++) {
         ps.forEach(function (x) { if (r <= x.n) steps.push({ it: x.it, p: x.p, g: g, mi: x.mi, set: r, sets: x.n, round: r, rounds: rounds }); });
@@ -352,7 +361,13 @@ function startPlayer(src, rd, st, resume, onExit) {
     }
     return j;
   }
-  var i = resume ? Math.min(live(Math.min(resume.step || 0, steps.length - 1)), steps.length - 1) : 0;
+  // where you stopped: the same move and set, even if the list has changed since
+  function resumeAt() {
+    var at = Math.min(resume.step || 0, steps.length - 1);
+    if (resume.iid) for (var j = 0; j < steps.length; j++) if (steps[j].it && steps[j].it.id === resume.iid && steps[j].set === resume.set) return resume.rest && j && steps[j - 1].rest ? j - 1 : j;
+    return at;
+  }
+  var i = resume ? Math.min(live(resumeAt()), steps.length - 1) : 0;
   var timer = null, el = h('<div></div>'), firstTimed = true, closed = false;
   var R = 45, CIRC = 2 * Math.PI * R;
   Layers.push(el, { white: true, onClose: function () { closed = true; stopTimer(); Wake.off(); try { speechSynthesis.cancel(); } catch (e) {} if (onExit && !finished) onExit(); } });
@@ -361,8 +376,8 @@ function startPlayer(src, rd, st, resume, onExit) {
   var finished = false;
   function stopTimer() { if (timer) { timer.stop(); timer = null; } }
   function save() {
-    var s0 = steps[i], mi = s0 ? ('rest' in s0 ? (nextMove(i) || {}).mi : s0.mi) : 0;
-    progSet(id, { src: src, loc: st.loc, short: st.short, step: i, mi: mi || 0, moves: N, skipped: Object.keys(skipped) });
+    var s0 = steps[i], at = (s0 && 'rest' in s0 ? nextMove(i) : s0) || {}, mi = at.mi;
+    progSet(id, { src: src, loc: st.loc, short: st.short, step: i, mi: mi || 0, moves: N, iid: at.it && at.it.id, set: at.set, rest: !!(s0 && s0.rest), skipped: Object.keys(skipped) });
   }
   function header(s) {
     var sub = s.rest ? 'Rest' : s.g.kind === 'pair' ? s.g.title.split(' · ')[0] + ' · Round ' + s.round + ' of ' + s.rounds : s.g.title;
@@ -599,6 +614,7 @@ function startPlayer(src, rd, st, resume, onExit) {
     // what was actually done: everything before where you stopped, minus skipped moves
     var done = {};
     for (var j = 0; j < Math.min(i, steps.length); j++) { var sj = steps[j]; if (!('rest' in sj) && sj.it && !skipped[sj.it.id]) done[sj.it.id] = 1; }
+    for (; j < steps.length; j++) if (steps[j].it && steps[j].p.kind === 'timed') delete done[steps[j].it.id];     // a hold with sets left isn't done
     st.doneIds = Object.keys(done);
     finished = true; stopTimer(); progClear(id); Wake.off();
     showFinish(src, rd, st);
